@@ -35,6 +35,10 @@ All of the painting lives in `public/index.html`: the `GROUPS` table holds the 1
 | Square | p4, p4m, p4g |
 | Hexagonal | p3, p3m1, p31m, p6, p6m |
 
+## Analytics
+
+The site runs as a Cloudflare Worker (`worker.js`) that serves `public/` and records anonymous usage events (no cookies, no drawings) in a D1 database. A private dashboard lives at `/stats.html`. See [ANALYTICS.md](ANALYTICS.md) for the events, privacy notes and setup.
+
 ## Run it locally
 
 Open `public/index.html` in a browser. That's it.

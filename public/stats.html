@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Stats · Kaleidoscoping</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root { color-scheme: light; --bg: #FFFFFF; --panel: #FAF8F3; --border: #E2E0D9; --text: #16181F; --muted: #5C6170; --faint: #8A8F9C; --bar: #2F6FE0; --track: #ECEAE4; --grid: #ECEAE4; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Lexend', system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 1180px; margin: 0 auto; padding: 24px clamp(16px, 4vw, 48px) 48px; display: flex; flex-direction: column; gap: 24px; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+h1 { margin: 0; font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.02em; margin-right: auto; }
+h2 { margin: 0; font-size: 17px; line-height: 22px; font-weight: 600; }
+.sub { font-size: 13px; line-height: 18px; color: var(--muted); }
+.range { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--panel); border: 1px solid var(--border); }
+.range button { font: inherit; font-size: 14px; font-weight: 500; padding: 6px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--text); cursor: pointer; }
+.range button[aria-pressed="true"] { background: var(--text); color: #fff; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--bar); outline-offset: 2px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.tile { padding: 16px; border-radius: 16px; background: var(--panel); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; }
+.tile .k { font-size: 13px; line-height: 18px; color: var(--muted); }
+.tile .v { font-size: 30px; line-height: 36px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.tile .n { font-size: 13px; line-height: 18px; color: var(--muted); }
+.card { padding: 20px; border-radius: 16px; background: var(--panel); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+.bars { display: flex; flex-direction: column; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.bars li { display: grid; grid-template-columns: minmax(96px, 38%) 1fr auto; align-items: center; gap: 10px; font-size: 14px; line-height: 18px; }
+.bars .lab { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bars .trk { height: 10px; border-radius: 4px; background: var(--track); overflow: hidden; }
+.bars .fill { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--bar); }
+.bars .fill.some { min-width: 3px; }
+.bars .val { font-variant-numeric: tabular-nums; color: var(--text); text-align: right; min-width: 64px; }
+.bars .val small { color: var(--muted); font-size: 12px; margin-left: 4px; }
+.empty { font-size: 14px; color: var(--muted); }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: 220px; overflow: visible; }
+.tip { position: absolute; pointer-events: none; padding: 8px 10px; border-radius: 10px; background: var(--text); color: #fff; font-size: 13px; line-height: 18px; white-space: nowrap; transform: translate(-50%, -100%); margin-top: -8px; display: none; }
+.gate { max-width: 420px; display: flex; flex-direction: column; gap: 12px; padding: 24px; border-radius: 16px; background: var(--panel); border: 1px solid var(--border); }
+.gate input { font: inherit; font-size: 16px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); }
+.gate button, .small-btn { font: inherit; font-size: 15px; font-weight: 600; padding: 10px 16px; border-radius: 10px; border: 0; background: var(--text); color: #fff; cursor: pointer; align-self: flex-start; }
+.small-btn { font-size: 13px; padding: 6px 12px; background: transparent; color: var(--text); border: 1px solid var(--border); }
+.err { color: #B4232A; font-size: 14px; }
+.foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; font-size: 14px; color: var(--muted); }
+.foot label { display: flex; align-items: center; gap: 8px; color: var(--text); }
+table.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Kaleidoscoping stats</h1>
+    <div class="range" role="group" aria-label="Date range">
+      <button type="button" data-days="7">7 days</button>
+      <button type="button" data-days="30">30 days</button>
+      <button type="button" data-days="90">90 days</button>
+    </div>
+  </header>
+
+  <form class="gate" id="gate" hidden>
+    <h2>Enter your stats key</h2>
+    <div class="sub">It's the <b>STATS_KEY</b> secret on the kaleidoscope Worker in Cloudflare. This browser remembers it.</div>
+    <input id="key" type="password" autocomplete="current-password" aria-label="Stats key" required>
+    <button type="submit">Show stats</button>
+    <div class="err" id="gateErr" role="alert"></div>
+  </form>
+
+  <div id="out" hidden>
+    <div class="tiles" id="tiles"></div>
+    <section class="card" style="margin-top: 16px">
+      <h2>Visits per day</h2>
+      <div class="chart" id="daily"></div>
+    </section>
+    <div class="grid2" style="margin-top: 16px">
+      <section class="card"><h2>Features used</h2><div class="sub">Share of app visits that used each feature, with total uses</div><ul class="bars" id="features"></ul></section>
+      <section class="card"><h2>Strokes per painting visit</h2><div class="sub">Visits where someone painted, by how many strokes</div><ul class="bars" id="strokes"></ul></section>
+      <section class="card"><h2>Patterns picked</h2><div class="sub">Times each pattern was chosen in the Pattern drawer</div><ul class="bars" id="patterns"></ul></section>
+      <section class="card"><h2>Patterns saved</h2><div class="sub">Pattern in use when a picture was saved</div><ul class="bars" id="saved"></ul></section>
+      <section class="card"><h2>Paints picked</h2><ul class="bars" id="paints"></ul></section>
+      <section class="card"><h2>Brush sizes picked</h2><ul class="bars" id="sizes"></ul></section>
+      <section class="card"><h2>How people zoom</h2><ul class="bars" id="zoom"></ul></section>
+      <section class="card"><h2>How pictures are saved</h2><ul class="bars" id="saves"></ul></section>
+      <section class="card"><h2>About page</h2><ul class="bars" id="about"></ul></section>
+      <section class="card"><h2>Ways into About from the app</h2><ul class="bars" id="aboutlinks"></ul></section>
+      <section class="card"><h2>Countries</h2><ul class="bars" id="country"></ul></section>
+      <section class="card"><h2>Devices and platforms</h2><ul class="bars" id="device"></ul><ul class="bars" id="platform"></ul></section>
+      <section class="card"><h2>Coming from</h2><div class="sub">Other websites that linked visitors here</div><ul class="bars" id="referrer"></ul></section>
+    </div>
+  </div>
+
+  <div class="foot">
+    <label><input type="checkbox" id="noTrack"> Don't count my visits from this browser</label>
+    <button type="button" class="small-btn" id="forget">Forget key</button>
+    <span id="stamp"></span>
+  </div>
+</main>
+<script>
+(function () {
+  var NAMES = { p1: 'Slide', p2: 'Half-turn', pm: 'Mirror', pg: 'Footprints', cm: 'Shift mirror', pmm: 'Two mirrors', pmg: 'Mirror steps', pgg: 'Two steps', cmm: 'Diamond',
+    p4: 'Pinwheel', p4m: 'Quilt', p4g: 'Weave', p3: 'Triple spin', p3m1: 'Kaleidoscope', p31m: 'Trefoil', p6: 'Six spin', p6m: 'Snowflake' };
+  var $ = function (id) { return document.getElementById(id); };
+  var days = 30, key = '';
+  try { key = localStorage.getItem('kaleido.statsKey') || ''; days = Number(localStorage.getItem('kaleido.statsDays')) || 30; } catch (e) {}
+  try { $('noTrack').checked = localStorage.getItem('kaleido.noTrack') === '1'; } catch (e) {}
+  $('noTrack').addEventListener('change', function () { try { localStorage.setItem('kaleido.noTrack', this.checked ? '1' : '0'); } catch (e) {} });
+  $('forget').addEventListener('click', function () { try { localStorage.removeItem('kaleido.statsKey'); } catch (e) {} key = ''; showGate(''); });
+  Array.prototype.forEach.call(document.querySelectorAll('.range button'), function (b) {
+    b.addEventListener('click', function () { days = Number(b.dataset.days); try { localStorage.setItem('kaleido.statsDays', String(days)); } catch (e) {} load(); });
+  });
+  $('gate').addEventListener('submit', function (e) { e.preventDefault(); key = $('key').value.trim(); load(); });
+
+  function showGate(msg) { $('gate').hidden = false; $('out').hidden = true; $('gateErr').textContent = msg || ''; $('key').focus(); }
+  var fmt = function (n) { return Number(n || 0).toLocaleString(); };
+  var pct = function (a, b) { return b ? Math.round(100 * a / b) + '%' : '–'; };
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : 'Unknown'; }
+
+  // rows: [{label, n, note}] — bars scale to the largest n
+  function bars(id, rows) {
+    var el = $(id);
+    if (!rows.length) { el.innerHTML = '<li class="empty">No data yet</li>'; return; }
+    var max = Math.max.apply(null, rows.map(function (r) { return r.n; })) || 1;
+    el.innerHTML = rows.map(function (r) {
+      var w = Math.max(0, Math.min(100, 100 * r.n / max));
+      return '<li><span class="lab" title="' + esc(r.label) + '">' + esc(r.label) + '</span><span class="trk"><span class="fill' + (r.n > 0 ? ' some' : '') + '" style="width:' + w.toFixed(1) + '%"></span></span>' +
+        '<span class="val">' + (r.text != null ? r.text : fmt(r.n)) + (r.note ? '<small>' + esc(r.note) + '</small>' : '') + '</span></li>';
+    }).join('');
+  }
+  function tiles(t, ev) {
+    var appVisits = t.app_visits || 0, painters = t.painters || 0;
+    var list = [
+      ['Visits', fmt(t.visits), fmt(appVisits) + ' to the app, ' + fmt(t.about_visits) + ' to About'],
+      ['Painted', fmt(painters), pct(painters, appVisits) + ' of app visits'],
+      ['Saved a picture', fmt(t.savers), pct(t.savers, painters) + ' of painters, ' + fmt(t.saves) + ' saves'],
+      ['Strokes per painter', painters ? (t.strokes / painters).toFixed(0) : '–', fmt(t.strokes) + ' strokes in all'],
+      ['Minutes per painter', painters ? (t.painter_ms / painters / 60000).toFixed(1) : '–', 'time with the app open and visible'],
+      ['Returning visits', pct(t.returning_visits, t.visits), fmt(t.returning_visits) + ' from browsers seen before'],
+    ];
+    $('tiles').innerHTML = list.map(function (x) { return '<div class="tile"><span class="k">' + x[0] + '</span><span class="v">' + x[1] + '</span><span class="n">' + x[2] + '</span></div>'; }).join('');
+  }
+  function daily(rows, nDays, tz) {
+    var map = {}; rows.forEach(function (r) { map[r.day] = r; });
+    var out = [], now = Date.now() + tz * 60000;
+    for (var i = nDays - 1; i >= 0; i--) {
+      var d = new Date(now - i * 86400000).toISOString().slice(0, 10);
+      out.push(map[d] || { day: d, visits: 0, painters: 0, saves: 0 });
+    }
+    var W = 1000, H = 220, padL = 34, padB = 26, padT = 8, n = out.length;
+    var max = Math.max(4, Math.max.apply(null, out.map(function (r) { return r.visits; })));
+    var step = Math.pow(10, Math.floor(Math.log10(max))); var top = Math.ceil(max / step) * step; if (top / step > 5) step *= 2; top = Math.ceil(max / step) * step;
+    var plotW = W - padL, plotH = H - padB - padT, bw = plotW / n, gap = Math.min(2, bw * 0.2);
+    var svg = '';
+    for (var g = 0; g <= top; g += step) {
+      var y = padT + plotH - plotH * g / top;
+      svg += '<line x1="' + padL + '" x2="' + W + '" y1="' + y + '" y2="' + y + '" stroke="var(--grid)" stroke-width="1"/>' +
+        '<text x="' + (padL - 8) + '" y="' + (y + 4) + '" text-anchor="end" font-size="12" fill="var(--faint)">' + g + '</text>';
+    }
+    out.forEach(function (r, i) {
+      var h = plotH * r.visits / top, x = padL + i * bw + gap / 2, w = Math.max(1, bw - gap), y = padT + plotH - h;
+      if (h > 0) {
+        var rr = Math.min(4, w / 2, h);
+        svg += '<path d="M' + x + ' ' + (padT + plotH) + 'V' + (y + rr) + 'Q' + x + ' ' + y + ' ' + (x + rr) + ' ' + y + 'H' + (x + w - rr) + 'Q' + (x + w) + ' ' + y + ' ' + (x + w) + ' ' + (y + rr) + 'V' + (padT + plotH) + 'Z" fill="var(--bar)"/>';
+      }
+      svg += '<rect class="hit" data-i="' + i + '" x="' + (padL + i * bw) + '" y="' + padT + '" width="' + bw + '" height="' + plotH + '" fill="transparent"/>';
+    });
+    var ticks = n <= 7 ? out.map(function (_, i) { return i; }) : [0, Math.floor((n - 1) / 2), n - 1];
+    ticks.forEach(function (i) {
+      var d = new Date(out[i].day + 'T12:00:00Z');
+      svg += '<text x="' + (padL + i * bw + bw / 2) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="12" fill="var(--faint)">' + d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' }) + '</text>';
+    });
+    var el = $('daily');
+    el.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="Visits per day, last ' + n + ' days">' + svg + '</svg><div class="tip" id="tip"></div>' +
+      '<table class="sr"><caption>Visits per day</caption><tr><th>Day</th><th>Visits</th><th>Painted</th><th>Saves</th></tr>' +
+      out.map(function (r) { return '<tr><td>' + r.day + '</td><td>' + r.visits + '</td><td>' + r.painters + '</td><td>' + r.saves + '</td></tr>'; }).join('') + '</table>';
+    var tip = $('tip');
+    el.querySelector('svg').addEventListener('mousemove', function (e) {
+      var t = e.target; if (!t.classList || !t.classList.contains('hit')) { tip.style.display = 'none'; return; }
+      var r = out[Number(t.dataset.i)], box = el.getBoundingClientRect(), tb = t.getBoundingClientRect();
+      var d = new Date(r.day + 'T12:00:00Z').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+      tip.innerHTML = '<b>' + d + '</b><br>' + r.visits + ' visits · ' + r.painters + ' painted · ' + r.saves + ' saves';
+      tip.style.left = (tb.left - box.left + tb.width / 2) + 'px'; tip.style.top = '8px'; tip.style.display = 'block';
+    });
+    el.querySelector('svg').addEventListener('mouseleave', function () { tip.style.display = 'none'; });
+  }
+  function render(d) {
+    $('gate').hidden = true; $('out').hidden = false;
+    Array.prototype.forEach.call(document.querySelectorAll('.range button'), function (b) { b.setAttribute('aria-pressed', String(Number(b.dataset.days) === d.days)); });
+    var t = d.totals || {}, appVisits = t.app_visits || 0;
+    tiles(t);
+    daily(d.daily || [], d.days, d.tz);
+    var ev = {}; (d.events || []).forEach(function (r) { ev[r.event] = r; });
+    var fv = function (event, value) { return (d.features || []).filter(function (r) { return r.event === event && (value === undefined || r.value === value); }); };
+    var one = function (event, value) { var r = fv(event, value)[0]; return r || { n: 0, visits: 0 }; };
+    var feat = [
+      ['Painted', ev.first_stroke], ['Opened Pattern', one('drawer_open', 'pattern')], ['Changed pattern', ev.pattern_change],
+      ['Opened Color', one('drawer_open', 'color')], ['Changed color', ev.color_change], ['Opened Size', one('drawer_open', 'size')],
+      ['Changed size', ev.size_change], ['Showed the tile', one('tile_toggle', 'on')], ['Zoomed', ev.zoom], ['Undo', ev.undo],
+      ['Start over', ev.clear], ['Saved a picture', ev.save], ['Opened About', ev.about_link],
+    ].map(function (x) { var r = x[1] || { n: 0, visits: 0 }; return { label: x[0], n: r.visits, text: pct(r.visits, appVisits), note: fmt(r.n) + '×' }; });
+    bars('features', feat);
+    var order = ['1-5', '6-20', '21-50', '51-150', '151+'], sm = {};
+    (d.strokes_per_visit || []).forEach(function (r) { sm[r.bucket] = r.n; });
+    bars('strokes', order.map(function (b) { return { label: b + ' strokes', n: sm[b] || 0 }; }));
+    bars('patterns', fv('pattern_change').map(function (r) { return { label: NAMES[r.value] || r.value, n: r.n }; }));
+    bars('saved', (d.saved_patterns || []).map(function (r) { return { label: NAMES[r.key] || 'Unknown', n: r.n }; }));
+    bars('paints', fv('color_change').map(function (r) { return { label: cap(r.value), n: r.n }; }));
+    bars('sizes', fv('size_change').map(function (r) { return { label: cap(r.value), n: r.n }; }));
+    bars('zoom', fv('zoom').map(function (r) { return { label: { in: 'Zoom in button', out: 'Zoom out button', pinch: 'Pinch', wheel: 'Scroll wheel or trackpad' }[r.value] || r.value, n: r.n, note: fmt(r.visits) + (r.visits === 1 ? ' visit' : ' visits') }; }));
+    var saves = fv('save').map(function (r) { return { label: r.value === 'share' ? 'Share sheet (phones, tablets)' : 'Download (computers)', n: r.n }; });
+    var cancel = one('save_cancel'); if (cancel.n) saves.push({ label: 'Share sheet closed without saving', n: cancel.n });
+    bars('saves', saves);
+    var how = one('how_view'), ctaH = one('cta_click', 'header'), ctaB = one('cta_click', 'bottom');
+    bars('about', [
+      { label: 'About visits', n: t.about_visits || 0 }, { label: 'Saw How it works', n: how.visits },
+      { label: 'Start painting (top)', n: ctaH.n }, { label: 'Start painting (bottom)', n: ctaB.n },
+      { label: 'Email link', n: one('contact_click', 'email').n }, { label: 'LinkedIn link', n: one('contact_click', 'linkedin').n },
+    ]);
+    bars('aboutlinks', fv('about_link').map(function (r) { return { label: { logo: 'Logo', help: '“?” button', drawer: 'Pattern drawer link' }[r.value] || r.value, n: r.n }; }));
+    var aud = function (dim) { return (d.audience || []).filter(function (r) { return r.dim === dim; }).sort(function (a, b) { return b.n - a.n; }); };
+    var regions = window.Intl && Intl.DisplayNames ? new Intl.DisplayNames(undefined, { type: 'region' }) : null;
+    bars('country', aud('country').slice(0, 12).map(function (r) { var nm = r.key; try { if (regions && /^[A-Z]{2}$/.test(r.key)) nm = regions.of(r.key); } catch (e) {} return { label: nm, n: r.n }; }));
+    bars('device', aud('device').map(function (r) { return { label: cap(r.key), n: r.n }; }));
+    var plat = { iphone: 'iPhone', ipad: 'iPad', android: 'Android', macos: 'Mac', windows: 'Windows', linux: 'Linux', chromeos: 'ChromeOS', other: 'Other', unknown: 'Unknown' };
+    bars('platform', aud('platform').map(function (r) { return { label: plat[r.key] || r.key, n: r.n }; }));
+    bars('referrer', aud('referrer').slice(0, 12).map(function (r) { return { label: r.key, n: r.n }; }));
+    $('stamp').textContent = 'Updated ' + new Date(d.generated_at).toLocaleString();
+  }
+  function load() {
+    if (!key) { showGate(''); return; }
+    var tz = -new Date().getTimezoneOffset();
+    fetch('/api/stats?days=' + days + '&tz=' + tz, { headers: { Authorization: 'Bearer ' + key }, cache: 'no-store' })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); })
+      .then(function (x) {
+        if (!x.ok) { if (x.status === 401) { try { localStorage.removeItem('kaleido.statsKey'); } catch (e) {} } showGate(x.j && x.j.error || 'Could not load stats.'); return; }
+        try { localStorage.setItem('kaleido.statsKey', key); } catch (e) {}
+        render(x.j);
+      })
+      .catch(function () { showGate('Could not reach the stats API. It only works on the live site.'); });
+  }
+  load();
+})();
+</script>
+</body>
+</html>
