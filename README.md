@@ -44,3 +44,7 @@ npx wrangler deploy
 ```
 
 Or connect this repo to the Worker with Cloudflare's Git integration (Workers Builds) so every push to `main` deploys automatically, then add a custom domain in the Worker's settings.
+
+## License
+
+MIT. See [LICENSE](LICENSE). You're welcome to use, change and share it.
