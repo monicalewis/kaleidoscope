@@ -50,6 +50,7 @@ Every app event also records `grp`, the pattern in use at the time.
 | restore | `num` = strokes | Autosave brought back a drawing when the app reopened |
 | glitch | context_lost, palm_ignored, stale_touch | The phone dropped canvas memory (the app redraws); a resting palm was ignored; a finger whose lift was never reported was cleared |
 | how_view | | The How it works section scrolled into view |
+| demo_end | canvas, tool, key; `duration_ms` = how long it played | The landing animation was stopped by tapping the canvas, a button (or zooming), or a key |
 | cta_click | header, bottom | "Start painting" on About |
 | contact_click | email, linkedin | Contact links on About |
 

@@ -79,6 +79,7 @@ table.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: 
     </section>
     <div class="grid2" style="margin-top: 16px">
       <section class="card"><h2>What app visits did</h2><div class="sub">Share of app visits reaching each step</div><ul class="bars" id="funnel"></ul></section>
+      <section class="card"><h2>Landing animation</h2><div class="sub" id="demoSub">How people stopped the opening animation</div><ul class="bars" id="demo"></ul></section>
       <section class="card"><h2>Visit length</h2><div class="sub">App visits by time on screen</div><ul class="bars" id="lengths"></ul></section>
       <section class="card"><h2>Features used</h2><div class="sub">Share of app visits that used each feature, with total uses</div><ul class="bars" id="features"></ul></section>
       <section class="card"><h2>Strokes per painting visit</h2><div class="sub">Visits where someone painted, by how many strokes</div><ul class="bars" id="strokes"></ul></section>
@@ -218,6 +219,9 @@ table.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: 
       ['Opened the app', appVisits], ['Painted', t.painters], ['Opened a drawer', t.drawer_visits],
       ['Tried another pattern', t.pattern_visits], ['Saved a picture', t.savers],
     ].map(function (x) { return { label: x[0], n: x[1] || 0, text: pct(x[1] || 0, appVisits), note: fmt(x[1]) }; }), appVisits);
+    bars('demo', [['canvas', 'Tapped the canvas to draw'], ['tool', 'Tapped a button or zoomed'], ['key', 'Pressed a key']]
+      .map(function (x) { return { label: x[1], n: one('demo_end', x[0]).n }; }));
+    $('demoSub').textContent = 'How people stopped the opening animation' + (t.demo_ms ? ', after ' + dur(t.demo_ms) + ' on average' : '');
     var lm = {}; (d.visit_lengths || []).forEach(function (r) { lm[r.bucket] = r.n; });
     bars('lengths', [['a', 'Under 30 seconds'], ['b', '30 sec to 2 min'], ['c', '2 to 5 min'], ['d', '5 to 15 min'], ['e', '15 to 30 min'], ['f', '30 min or more']]
       .map(function (x) { return { label: x[1], n: lm[x[0]] || 0 }; }));

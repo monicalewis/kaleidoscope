@@ -7,6 +7,7 @@ const PAINTS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'p
 const EVENTS = {
   page_view: null, first_stroke: null, activity: null, undo: null, redo: null, clear: null, save_cancel: null, how_view: null,
   restore: null, // num = strokes brought back by autosave
+  demo_end: ['canvas', 'tool', 'key'], // landing animation stopped; duration_ms = how long it played
   glitch: ['context_lost', 'palm_ignored', 'stale_touch'],
   drawer_open: ['pattern', 'color', 'size'],
   pattern_change: GROUPS,
@@ -120,7 +121,8 @@ async function stats(request, env) {
          COUNT(DISTINCT CASE WHEN event='save' THEN session_id END) AS savers,
          COUNT(DISTINCT CASE WHEN event='drawer_open' THEN session_id END) AS drawer_visits,
          COUNT(DISTINCT CASE WHEN event='pattern_change' THEN session_id END) AS pattern_visits,
-         COUNT(DISTINCT CASE WHEN event='page_view' AND is_return=1 THEN session_id END) AS returning_visits
+         COUNT(DISTINCT CASE WHEN event='page_view' AND is_return=1 THEN session_id END) AS returning_visits,
+         AVG(CASE WHEN event='demo_end' THEN duration_ms END) AS demo_ms
        FROM k_events WHERE created_at >= ?1`, since),
     // Users = distinct anonymous browsers. New = first ever seen inside the range.
     q(`SELECT COUNT(*) AS users,

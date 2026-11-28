@@ -69,6 +69,10 @@ a.btn { color: inherit; text-decoration: none; }
 #paint { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; color: var(--muted); font-size: 20px; transition: opacity 0.4s; }
 .hint.gone { opacity: 0; }
+.hint.demo { align-items: flex-end; padding-bottom: 18px; }
+.hint.demo span { padding: 11px 18px; border-radius: 999px; background: var(--text); color: var(--bg); font-size: 16px; line-height: 20px; font-weight: 600; box-shadow: 0 6px 18px rgba(0,0,0,0.22); }
+.democap { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); max-width: calc(100% - 120px); padding: 7px 14px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 4px 12px rgba(0,0,0,0.1); font-size: 14px; line-height: 18px; font-weight: 600; text-align: center; pointer-events: none; transition: opacity 0.35s; }
+.democap.gone { opacity: 0; }
 .hint small { display: block; margin-top: 4px; font-size: 14px; text-align: center; }
 .zoom { position: absolute; top: 10px; right: 10px; display: flex; flex-direction: column; border-radius: 14px; overflow: hidden; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 4px 12px rgba(0,0,0,0.12); }
 .zoom button { width: 44px; height: 44px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; }
@@ -132,6 +136,7 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
     <canvas id="paint" aria-label="Painting canvas. Draw here and every stroke repeats in the chosen pattern."></canvas>
     <div class="toast gone" id="toast" aria-live="polite"></div>
     <div class="hint" id="hint"><span>Draw anywhere<small>Pinch or scroll to zoom</small></span></div>
+    <div class="democap gone" id="demoCap" aria-live="polite"></div>
     <div class="zoom" role="group" aria-label="Zoom">
       <button type="button" id="zoomIn" aria-label="Zoom in"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/><path d="M8 10.5h5"/><path d="M10.5 8v5"/></svg></button>
       <button type="button" id="zoomOut" aria-label="Zoom out"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/><path d="M8 10.5h5"/></svg></button>
@@ -409,6 +414,12 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
     ctx.fillRect(0, 0, st.W, st.H);
     if (st.engine) st.engine.fill(ctx, st.W, st.H, originX(), originY(), st.L / st.engine.L);
     if (st.engine && st.showTile) st.engine.overlay(ctx, st.W, st.H, originX(), originY(), st.L / st.engine.L, !isDark());
+    if (st.demo && st.demo.tip) {
+      var tx = originX() + st.demo.tip[0] * st.L, ty = originY() + st.demo.tip[1] * st.L;
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.3)'; ctx.shadowBlur = 8;
+      ctx.beginPath(); ctx.arc(tx, ty, 11, 0, 6.2832); ctx.fillStyle = '#FFFFFF'; ctx.fill(); ctx.restore();
+      ctx.beginPath(); ctx.arc(tx, ty, 6.5, 0, 6.2832); ctx.fillStyle = st.demo.tipColor; ctx.fill();
+    }
     updateZoomButtons();
   }
   function schedule() {
@@ -784,6 +795,7 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
   }
   function saveNow() {
     clearTimeout(saveTimer); saveTimer = 0;
+    if (st.demo) return; // the landing animation isn't the person's drawing
     try {
       if (!st.strokes.length && !st.history.length) { localStorage.removeItem(SAVE_KEY); return; }
       var text = serialize(true);
@@ -834,6 +846,103 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
     else if (darkQuery.addListener) darkQuery.addListener(onTheme);
   }
 
+  /* ---------- Landing animation: the app paints a few strokes by itself ---------- */
+  // Shown on a blank canvas so people see what happens before they try. Any touch, click,
+  // key or scroll stops it and leaves a clean canvas for their own drawing.
+  var DEMO_STEPS = [
+    { group: 'p4', cap: 'Pinwheel: each stroke turns 4 ways' },
+    { group: 'p6m', cap: 'Snowflake: 6 turns and mirrors' },
+    { group: 'pm', cap: 'Mirror: flipped copies' },
+  ];
+  function demoStrokes() {
+    function pts(fn, n, px) {
+      var k = { base: px, press: 1, pen: false, ph: [0.7, 2.1, 4.4] }, out = [], dist = 0, prev = null;
+      for (var i = 0; i <= n; i++) {
+        var P = fn(i / n);
+        if (prev) dist += Math.hypot(P[0] - prev[0], P[1] - prev[1]) * st.L;
+        out.push([P[0], P[1], widthAt(k, dist) / st.L]); prev = P;
+      }
+      return out;
+    }
+    var red = PAINTS[0].hex, blue = '#3A86FF', yellow = '#FFD23F';
+    return [
+      { color: red, px: 8, pts: pts(function (t) { var a = 0.4 + t * 9.4, r = 0.025 + 0.15 * t; return [0.16 + r * Math.cos(a), -0.1 + r * Math.sin(a)]; }, 70, 8) },
+      { color: blue, px: 8, pts: pts(function (t) { return [-0.42 + 0.5 * t, 0.2 + 0.07 * Math.sin(t * 9.4) + 0.08 * t]; }, 60, 8) },
+      { color: yellow, px: 13, pts: pts(function (t) { var a = t * 6.2832 * 1.6; return [-0.3 + 0.32 * t + 0.07 * Math.cos(a + 1.6), -0.3 + 0.07 * Math.sin(a + 1.6)]; }, 70, 13) },
+    ];
+  }
+  function startDemo() {
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var hint = $('hint'), span = hint.querySelector('span');
+    st.demo = { t0: Date.now(), userGroup: st.group, hintHTML: span.innerHTML, raf: 0, timer: 0, tip: null, tipColor: '', loops: 0 };
+    span.innerHTML = 'Tap anywhere to start drawing';
+    hint.classList.add('demo'); setHint(true);
+    if (reduce) { // a still picture instead of motion
+      st.group = DEMO_STEPS[0].group;
+      st.strokes = demoStrokes().map(function (d) { return { color: d.color, size: d.px / st.L, pts: d.pts }; });
+      rebuild(); demoCaption(DEMO_STEPS[0].cap);
+      return;
+    }
+    demoLoop();
+  }
+  function demoCaption(text) {
+    var c = $('demoCap');
+    if (!text) { c.classList.add('gone'); return; }
+    c.textContent = text; c.classList.remove('gone');
+  }
+  function demoLoop() {
+    var d = st.demo; if (!d) return;
+    st.group = DEMO_STEPS[0].group; st.strokes = []; rebuild();
+    demoCaption(DEMO_STEPS[0].cap);
+    var list = demoStrokes(), si = 0;
+    function paintNext() {
+      if (st.demo !== d) return;
+      if (si >= list.length) { d.tip = null; paint(); d.timer = setTimeout(function () { switchTo(1); }, 1600); return; }
+      var src = list[si++], k = { color: src.color, size: src.px / st.L, pts: [] }, i = 0, last = performance.now(), acc = 1;
+      st.strokes.push(k); d.tipColor = src.color;
+      (function frame(now) {
+        if (st.demo !== d) return;
+        // about 330 px of stroke per second, whatever the screen's frame rate
+        acc += Math.min(100, now - last) / 1000 * 55;
+        var want = Math.min(src.pts.length, i + Math.floor(acc)); acc -= Math.floor(acc);
+        last = now;
+        var from = k.pts.length;
+        while (i < want) k.pts.push(src.pts[i++]);
+        if (st.engine && k.pts.length) st.engine.draw(k.color, k.size, k.pts, from === 0 ? 0 : from);
+        var tipP = k.pts[k.pts.length - 1]; d.tip = [tipP[0], tipP[1]];
+        paint();
+        if (i < src.pts.length) d.raf = requestAnimationFrame(frame);
+        else d.timer = setTimeout(paintNext, 280);
+      })(last);
+    }
+    function switchTo(n) {
+      if (st.demo !== d) return;
+      if (n >= DEMO_STEPS.length) {
+        d.loops++;
+        if (d.loops >= 3) return; // after a few rounds, rest on the last picture
+        d.timer = setTimeout(demoLoop, 400);
+        return;
+      }
+      st.group = DEMO_STEPS[n].group; rebuild(); demoCaption(DEMO_STEPS[n].cap);
+      d.timer = setTimeout(function () { switchTo(n + 1); }, 2300);
+    }
+    d.timer = setTimeout(paintNext, 500);
+  }
+  function stopDemo(how) {
+    var d = st.demo; if (!d) return;
+    st.demo = null;
+    cancelAnimationFrame(d.raf); clearTimeout(d.timer);
+    st.strokes = []; st.history = []; st.future = [];
+    st.group = d.userGroup;
+    demoCaption('');
+    var hint = $('hint'); hint.classList.remove('demo'); hint.querySelector('span').innerHTML = d.hintHTML;
+    rebuild(); updateUndo(); setHint(true);
+    if (window.KA) KA.track('demo_end', { value: how, duration_ms: Math.min(Date.now() - d.t0, 6 * 3600 * 1000) });
+  }
+  document.addEventListener('pointerdown', function (e) { if (st.demo) stopDemo(e.target === cvs ? 'canvas' : 'tool'); }, true);
+  document.addEventListener('keydown', function () { if (st.demo) stopDemo('key'); }, true);
+  cvs.addEventListener('wheel', function () { if (st.demo) stopDemo('tool'); }, { capture: true, passive: true });
+
   /* ---------- Start ---------- */
   try { var saved = localStorage.getItem('symmetry-studio-group'); if (saved && groupById(saved).id === saved) st.group = saved; } catch (err) {}
   var restored = restore();
@@ -844,7 +953,7 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
     setHint(false);
     showToast('Your drawing is right where you left it.', 3200);
     if (window.KA) KA.track('restore', { num: restored });
-  }
+  } else if (!st.strokes.length && !st.history.length) startDemo();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(resize);
 })();
 </script>

@@ -9,6 +9,7 @@ Built for kids (roughly 6 to 10), and inspired by the PolyPaint exhibit at the N
 ## Features
 
 - All 17 wallpaper groups, from simple slides (p1) to the snowflake (p6m)
+- A landing animation on a blank canvas: the app paints a few strokes and switches through Pinwheel, Snowflake and Mirror, so people see what it does; any touch, click, key or scroll stops it (reduced-motion users get a still picture)
 - Starts on Pinwheel, a calm four-way turn; the other 16 patterns (Snowflake first) are in the Pattern drawer
 - 12 paint colors, 3 brush sizes (Color and Size in the footer)
 - Hand-painted strokes: each one tapers in and gently swells and thins as it goes; a stylus (Apple Pencil and similar) adds real pressure
