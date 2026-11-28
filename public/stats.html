@@ -88,6 +88,7 @@ table.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: 
       <section class="card"><h2>How pictures are saved</h2><ul class="bars" id="saves"></ul></section>
       <section class="card"><h2>About page</h2><ul class="bars" id="about"></ul></section>
       <section class="card"><h2>Ways into About from the app</h2><ul class="bars" id="aboutlinks"></ul></section>
+      <section class="card"><h2>Safety net</h2><div class="sub">Autosave and drawing fixes kicking in, by visits</div><ul class="bars" id="safety"></ul></section>
       <section class="card"><h2>Countries</h2><ul class="bars" id="country"></ul></section>
       <section class="card"><h2>Devices and platforms</h2><ul class="bars" id="device"></ul><ul class="bars" id="platform"></ul></section>
       <section class="card"><h2>Coming from</h2><div class="sub">Other websites that linked visitors here</div><ul class="bars" id="referrer"></ul></section>
@@ -222,6 +223,13 @@ table.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: 
       { label: 'Email link', n: one('contact_click', 'email').n }, { label: 'LinkedIn link', n: one('contact_click', 'linkedin').n },
     ]);
     bars('aboutlinks', fv('about_link').map(function (r) { return { label: { logo: 'Logo', help: '“?” button', drawer: 'Pattern drawer link' }[r.value] || r.value, n: r.n }; }));
+    var glitch = function (v) { return one('glitch', v); }, rest = ev.restore || { n: 0, visits: 0 };
+    bars('safety', [
+      { label: 'Drawing restored on return', n: rest.visits },
+      { label: 'Phone dropped the canvas (redrawn)', n: glitch('context_lost').visits },
+      { label: 'Resting palm ignored', n: glitch('palm_ignored').visits },
+      { label: 'Stuck finger cleared', n: glitch('stale_touch').visits },
+    ]);
     var aud = function (dim) { return (d.audience || []).filter(function (r) { return r.dim === dim; }).sort(function (a, b) { return b.n - a.n; }); };
     var regions = window.Intl && Intl.DisplayNames ? new Intl.DisplayNames(undefined, { type: 'region' }) : null;
     bars('country', aud('country').slice(0, 12).map(function (r) { var nm = r.key; try { if (regions && /^[A-Z]{2}$/.test(r.key)) nm = regions.of(r.key); } catch (e) {} return { label: nm, n: r.n }; }));

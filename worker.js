@@ -6,6 +6,8 @@ const PAINTS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'p
 // event -> allowed values (null: the event carries no value)
 const EVENTS = {
   page_view: null, first_stroke: null, activity: null, undo: null, clear: null, save_cancel: null, how_view: null,
+  restore: null, // num = strokes brought back by autosave
+  glitch: ['context_lost', 'palm_ignored', 'stale_touch'],
   drawer_open: ['pattern', 'color', 'size'],
   pattern_change: GROUPS,
   color_change: PAINTS,

@@ -36,6 +36,8 @@ Every app event also records `grp`, the pattern in use at the time.
 | save | share, download | Share sheet opened (phones, tablets) or PNG downloaded |
 | save_cancel | | Share sheet closed without saving |
 | about_link | logo, help, drawer | Ways from the app to About |
+| restore | `num` = strokes | Autosave brought back a drawing when the app reopened |
+| glitch | context_lost, palm_ignored, stale_touch | The phone dropped canvas memory (the app redraws); a resting palm was ignored; a finger whose lift was never reported was cleared |
 | how_view | | The How it works section scrolled into view |
 | cta_click | header, bottom | "Start painting" on About |
 | contact_click | email, linkedin | Contact links on About |

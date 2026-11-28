@@ -225,7 +225,8 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
 
   /* ---------- Engine: copy strokes into one tile, repeat the tile ---------- */
   // L = tile size in CSS px. Stroke points and widths are stored in tile units and scaled by L.
-  function Engine(group, L, dpr) {
+  // `reuse`: an existing canvas to draw into, so rebuilding doesn't pile up big canvases in memory.
+  function Engine(group, L, dpr, reuse) {
     var B = LATTICES[group.lat];
     this.L = L;
     this.p = B[0][0] * L; this.q = B[0][1] * L; this.r = B[1][0] * L; this.s = B[1][1] * L;
@@ -237,8 +238,8 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
     this.ops = group.ops.map(function (o) {
       return { m: o.m, tx: o.t[0] * self.p + o.t[1] * self.r, ty: o.t[0] * self.q + o.t[1] * self.s };
     });
-    this.tile = document.createElement('canvas');
-    this.tile.width = this.S; this.tile.height = this.S;
+    this.tile = reuse || document.createElement('canvas');
+    this.tile.width = this.S; this.tile.height = this.S; // also clears a reused canvas
     this.ctx = this.tile.getContext('2d');
   }
   // Draw segments of a stroke from index `from` (0 = whole stroke, including its starting dot).
@@ -358,9 +359,10 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
   };
 
   /* ---------- State ---------- */
-  var st = { group: 'p4', color: PAINTS[0].hex, size: 'm', strokes: [], history: [], active: {}, W: 0, H: 0, dpr: 1, L: 0, engine: null, raf: 0, zoom: 1, panX: 0, panY: 0, touches: {}, pinch: null, zoomTimer: 0, showTile: false, toastTimer: 0 };
+  var st = { group: 'p4', color: PAINTS[0].hex, size: 'm', strokes: [], history: [], active: {}, W: 0, H: 0, dpr: 1, L: 0, engine: null, raf: 0, zoom: 1, panX: 0, panY: 0, touches: {}, ignored: {}, pinch: null, zoomTimer: 0, showTile: false, toastTimer: 0, repairRaf: 0 };
   var $ = function (id) { return document.getElementById(id); };
   var cvs = $('paint'), ctx = cvs.getContext('2d');
+  var thumbScratch = document.createElement('canvas');
   var darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
   function isDark() { return !!(darkQuery && darkQuery.matches); }
   function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
@@ -378,11 +380,25 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
   function rebuild() {
     if (!st.W) return;
     clearTimeout(st.zoomTimer);
-    st.engine = new Engine(groupById(st.group), st.L, st.dpr);
+    st.engine = new Engine(groupById(st.group), st.L, st.dpr, st.engine && st.engine.tile);
+    watchCanvas(st.engine.tile);
     for (var i = 0; i < st.strokes.length; i++) { var k = st.strokes[i]; st.engine.draw(k.color, k.size, k.pts, 0); }
     paint();
+    saveSoon();
+  }
+  // Phones can drop canvas memory (switching apps, low memory). The strokes are kept as data,
+  // so when that happens, redraw everything rather than leave a blank or black screen.
+  function watchCanvas(c) {
+    if (c.kWatched) return; c.kWatched = true;
+    c.addEventListener('contextlost', function (e) { e.preventDefault(); if (window.KA) KA.track('glitch', { value: 'context_lost' }); });
+    c.addEventListener('contextrestored', repairSoon);
+  }
+  function repairSoon() {
+    if (st.repairRaf) return;
+    st.repairRaf = requestAnimationFrame(function () { st.repairRaf = 0; if (st.W) rebuild(); });
   }
   function paint() {
+    if (ctx.isContextLost && ctx.isContextLost()) return;
     ctx.setTransform(st.dpr, 0, 0, st.dpr, 0, 0);
     ctx.fillStyle = cssVar('--canvas') || '#FFFFFF';
     ctx.fillRect(0, 0, st.W, st.H);
@@ -426,15 +442,18 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
     if (window.KA) KA.track('tile_toggle', { value: st.showTile ? 'on' : 'off' });
     $('tileBtn').setAttribute('aria-pressed', String(st.showTile));
     $('tileBtn').setAttribute('aria-label', st.showTile ? 'Hide the tile' : 'Show one tile');
-    var toast = $('toast');
-    clearTimeout(st.toastTimer);
-    if (st.showTile) {
-      toast.textContent = 'This is one tile. Everything else is a copy of it.';
-      toast.classList.remove('gone');
-      st.toastTimer = setTimeout(function () { toast.classList.add('gone'); }, 2600);
-    } else toast.classList.add('gone');
+    if (st.showTile) showToast('This is one tile. Everything else is a copy of it.', 2600);
+    else hideToast();
     paint();
   });
+  function showToast(text, ms) {
+    var toast = $('toast');
+    clearTimeout(st.toastTimer);
+    toast.textContent = text;
+    toast.classList.remove('gone');
+    st.toastTimer = setTimeout(hideToast, ms);
+  }
+  function hideToast() { clearTimeout(st.toastTimer); $('toast').classList.add('gone'); }
   $('zoomIn').addEventListener('click', function () { if (window.KA) KA.track('zoom', { value: 'in' }); zoomAt(st.W / 2, st.H / 2, st.L * 1.4, false); });
   $('zoomOut').addEventListener('click', function () { if (window.KA) KA.track('zoom', { value: 'out' }); zoomAt(st.W / 2, st.H / 2, st.L / 1.4, false); });
   cvs.addEventListener('wheel', function (e) {
@@ -497,6 +516,22 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
     closeDrawers();
     try { cvs.setPointerCapture(e.pointerId); } catch (err) {}
     if (e.pointerType === 'touch') {
+      // Painting with a stylus: a touch is the hand resting on the screen.
+      if (penStroke()) { st.ignored[e.pointerId] = true; return; }
+      // The first finger on the screen means no other finger is down. Anything still recorded
+      // lost its "lifted" event, and would turn this stroke into a surprise pinch-zoom.
+      if (e.isPrimary && Object.keys(st.touches).length) {
+        if (window.KA) KA.track('glitch', { value: 'stale_touch' });
+        clearTouches();
+      }
+      // A second finger that lands after the first has been painting for a moment is almost
+      // always a resting palm or wrist: keep painting and ignore it, instead of zooming.
+      var painting = touchStroke();
+      if (painting && e.timeStamp - painting.t0 > 300) {
+        st.ignored[e.pointerId] = true;
+        if (!painting.palm) { painting.palm = true; if (window.KA) KA.track('glitch', { value: 'palm_ignored' }); }
+        return;
+      }
       st.touches[e.pointerId] = canvasXY(e);
       var pair = touchPair();
       if (pair) { startPinch(pair, e.timeStamp); return; }
@@ -513,6 +548,7 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
     schedule(); setHint(false); updateUndo();
   });
   cvs.addEventListener('pointermove', function (e) {
+    if (st.ignored[e.pointerId]) return;
     if (st.touches[e.pointerId]) st.touches[e.pointerId] = canvasXY(e);
     if (st.pinch) { var pair = touchPair(); if (pair) movePinch(pair); return; }
     var k = st.active[e.pointerId];
@@ -537,7 +573,8 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
     if (k.pts.length > startIdx) { st.engine.draw(k.color, k.size, k.pts, startIdx); schedule(); }
   });
   function endStroke(e) {
-    if (st.active[e.pointerId]) delete st.active[e.pointerId];
+    delete st.ignored[e.pointerId];
+    if (st.active[e.pointerId]) { delete st.active[e.pointerId]; saveSoon(); }
     if (st.touches[e.pointerId]) {
       delete st.touches[e.pointerId];
       if (st.pinch && !touchPair()) { st.pinch = null; st.zoom = st.L / tileFor(st.W, st.H); rebuild(); }
@@ -545,6 +582,25 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
   }
   cvs.addEventListener('pointerup', endStroke);
   cvs.addEventListener('pointercancel', endStroke);
+  cvs.addEventListener('lostpointercapture', endStroke);
+  // The touch stroke being painted right now, if any.
+  function touchStroke() {
+    for (var id in st.active) if (st.touches[id]) return st.active[id];
+    return null;
+  }
+  function penStroke() {
+    for (var id in st.active) if (st.active[id].pen) return st.active[id];
+    return null;
+  }
+  function clearTouches() {
+    for (var id in st.touches) delete st.active[id];
+    st.touches = {}; st.ignored = {};
+    if (st.pinch) { st.pinch = null; st.zoom = st.L / tileFor(st.W, st.H); repairSoon(); }
+  }
+  function resetPointers() {
+    st.active = {}; st.touches = {}; st.ignored = {};
+    if (st.pinch) { st.pinch = null; st.zoom = st.L / tileFor(st.W, st.H); repairSoon(); }
+  }
   cvs.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
   /* ---------- Undo, start over, save ---------- */
@@ -641,7 +697,7 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
       '<path d="M19 9.6C23 8.2 26.4 7.4 30.2 7.1" fill="none" stroke="' + c.hex + '" stroke-width="2.4" stroke-linecap="round"/><path d="M20 12.2C24 11.1 26.8 10.6 29.4 10.4" fill="none" stroke="' + c.hex + '" stroke-width="2.8" stroke-linecap="round"/><path d="M20.4 14.8C24 14 27.6 13.5 31 13.4" fill="none" stroke="' + c.hex + '" stroke-width="2.3" stroke-linecap="round"/><path d="M19.6 17.4C22.6 16.8 24.8 16.5 27 16.4" fill="none" stroke="' + c.hex + '" stroke-width="2.6" stroke-linecap="round"/>' +
       '<path d="M8.5 13.6C14 11.4 20 10.3 27.5 9.6" fill="none" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="1.1" stroke-linecap="round"/><path d="M10 18.4C16 16.6 21.5 15.5 28.6 14.7" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="0.9" stroke-linecap="round"/><path d="M7.2 21.3C13.5 20.4 19 19.4 25.5 18.6" fill="none" stroke="#000000" stroke-opacity="0.12" stroke-width="0.9" stroke-linecap="round"/>' +
       '<circle cx="31.2" cy="22.6" r="1.3" fill="' + c.hex + '"/></svg>';
-    b.addEventListener('click', function () { st.color = c.hex; if (window.KA) KA.track('color_change', { value: c.name.toLowerCase() }); refreshTools(); closeDrawers(); });
+    b.addEventListener('click', function () { st.color = c.hex; if (window.KA) KA.track('color_change', { value: c.name.toLowerCase() }); refreshTools(); closeDrawers(); saveSoon(); });
     $('colors').appendChild(b);
   });
   SIZES.forEach(function (s) {
@@ -649,7 +705,7 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
     b.type = 'button'; b.className = 'btn size'; b.dataset.id = s.id;
     b.innerHTML = '<svg aria-hidden="true" width="76" height="34" viewBox="0 0 76 34"><path d="M8 24c7-13 15-15 22-6s15 8 21-3 11-7 17-1" fill="none" stroke-width="' + s.sw + '" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     b.appendChild(document.createTextNode(s.name));
-    b.addEventListener('click', function () { st.size = s.id; if (window.KA) KA.track('size_change', { value: s.name.toLowerCase() }); refreshTools(); closeDrawers(); });
+    b.addEventListener('click', function () { st.size = s.id; if (window.KA) KA.track('size_change', { value: s.name.toLowerCase() }); refreshTools(); closeDrawers(); saveSoon(); });
     $('sizes').appendChild(b);
   });
 
@@ -657,7 +713,7 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
   var thumbs = [];
   function drawThumb(el, g, tw, th, L) {
     tw = tw || 72; th = th || 52; L = L || 26;
-    var e = new Engine(g, L, 2);
+    var e = new Engine(g, L, 2, thumbScratch);
     MOTIF.forEach(function (m) { e.draw(m.color, m.size, m.pts, 0); });
     var c = el.getContext('2d');
     c.setTransform(el.width / tw, 0, 0, el.height / th, 0, 0);
@@ -692,6 +748,64 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
     rebuild(); closeDrawers();
   }
 
+  /* ---------- Autosave: the drawing stays on this device (no account, no ID) ---------- */
+  var SAVE_KEY = 'kaleido.drawing.v1', saveTimer = 0;
+  function r4(x) { return Math.round(x * 1e4) / 1e4; }
+  function packStroke(k) {
+    var flat = [];
+    for (var i = 0; i < k.pts.length; i++) { var P = k.pts[i]; flat.push(r4(P[0]), r4(P[1]), r4(P.length > 2 ? P[2] : k.size)); }
+    return { c: k.color, s: r4(k.size), p: flat };
+  }
+  function serialize(withHistory) {
+    var ids = new Map(), list = [];
+    function idOf(k) { if (!ids.has(k)) { ids.set(k, list.length); list.push(k); } return ids.get(k); }
+    var cur = st.strokes.map(idOf);
+    var hist = withHistory
+      ? st.history.map(function (h) { return h.type === 'clear' ? h.strokes.map(idOf) : 0; })
+      : cur.map(function () { return 0; });
+    return JSON.stringify({ v: 1, t: Date.now(), group: st.group, color: st.color, size: st.size, zoom: r4(st.zoom),
+      strokes: list.map(packStroke), cur: cur, hist: hist });
+  }
+  function saveNow() {
+    clearTimeout(saveTimer); saveTimer = 0;
+    try {
+      if (!st.strokes.length && !st.history.length) { localStorage.removeItem(SAVE_KEY); return; }
+      var text = serialize(true);
+      if (text.length > 2500000) text = serialize(false); // very big: keep the picture, drop old "start over" undo
+      if (text.length > 4500000) return;
+      localStorage.setItem(SAVE_KEY, text);
+    } catch (err) { /* storage full or blocked: painting still works */ }
+  }
+  function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 700); }
+  function restore() {
+    var d;
+    try { d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (err) { return 0; }
+    if (!d || d.v !== 1 || !Array.isArray(d.strokes) || !Array.isArray(d.cur)) return 0;
+    var list = d.strokes.map(function (k) {
+      if (!k || typeof k.c !== 'string' || !Array.isArray(k.p) || k.p.length < 3) return null;
+      var pts = [];
+      for (var i = 0; i + 2 < k.p.length; i += 3) pts.push([+k.p[i], +k.p[i + 1], +k.p[i + 2]]);
+      return { color: k.c, size: +k.s || 0.05, pts: pts };
+    });
+    var pick = function (ids) { return (ids || []).map(function (i) { return list[i]; }).filter(Boolean); };
+    st.strokes = pick(d.cur);
+    st.history = (Array.isArray(d.hist) ? d.hist : []).map(function (h) { return Array.isArray(h) ? { type: 'clear', strokes: pick(h) } : { type: 'stroke' }; });
+    if (typeof d.group === 'string' && groupById(d.group).id === d.group) st.group = d.group;
+    if (PAINTS.some(function (c) { return c.hex === d.color; })) st.color = d.color;
+    if (SIZES.some(function (z) { return z.id === d.size; })) st.size = d.size;
+    if (d.zoom > 0.1 && d.zoom < 20) st.zoom = d.zoom;
+    return st.strokes.length;
+  }
+  // Leaving or switching apps: save right away, and forget fingers that were down.
+  // Coming back: redraw from the saved strokes in case the phone dropped the canvas.
+  var hiddenAt = 0;
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); resetPointers(); saveNow(); }
+    else if (hiddenAt && Date.now() - hiddenAt > 1000) repairSoon();
+  });
+  window.addEventListener('pagehide', saveNow);
+  window.addEventListener('pageshow', function (e) { if (e.persisted) repairSoon(); });
+
   /* ---------- Keyboard and theme ---------- */
   document.addEventListener('keydown', function (e) {
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); undo(); }
@@ -705,8 +819,15 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
 
   /* ---------- Start ---------- */
   try { var saved = localStorage.getItem('symmetry-studio-group'); if (saved && groupById(saved).id === saved) st.group = saved; } catch (err) {}
+  var restored = restore();
+  watchCanvas(cvs);
   if (window.KA) KA.setContext(function () { return { grp: st.group }; });
   refreshPattern(); refreshTools(); drawThumbs(); updateUndo(); resize();
+  if (restored) {
+    setHint(false);
+    showToast('Your drawing is right where you left it.', 3200);
+    if (window.KA) KA.track('restore', { num: restored });
+  }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(resize);
 })();
 </script>
