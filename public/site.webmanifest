@@ -1,6 +1,6 @@
 {
-  "name": "PaintTurn",
-  "short_name": "PaintTurn",
+  "name": "Kaleidoscoping",
+  "short_name": "Kaleidoscoping",
   "description": "Paint a stroke and watch it turn into a pattern. A kids' painting toy with all 17 symmetry patterns.",
   "start_url": "/",
   "display": "standalone",

@@ -1,8 +1,8 @@
-# PaintTurn
+# Kaleidoscoping
 
-![PaintTurn](public/social-card.png)
+![Kaleidoscoping](public/social-card.png)
 
-Paint once, see it everywhere. Pick a color, a brush and one of the 17 symmetry patterns, then draw. Every stroke is copied, flipped and turned across the whole screen, like wallpaper or a kaleidoscope.
+Paint once, see it everywhere. Pick a color, a brush size and one of the 17 symmetry patterns, then draw. Every stroke is copied, flipped and turned across the whole screen, like wallpaper or a kaleidoscope.
 
 Built for kids (roughly 6 to 10), and inspired by the PolyPaint exhibit at the National Museum of Mathematics (MoMath) in New York.
 
@@ -10,13 +10,14 @@ Built for kids (roughly 6 to 10), and inspired by the PolyPaint exhibit at the N
 
 - All 17 wallpaper groups, from simple slides (p1) to the snowflake (p6m)
 - Starts on Pinwheel, a calm four-way turn; the other 16 patterns (Snowflake first) are in the Pattern drawer
-- 12 paint colors, 3 brush sizes
+- 12 paint colors, 3 brush sizes (Color and Size in the footer)
 - Hand-painted strokes: each one tapers in and gently swells and thins as it goes; a stylus (Apple Pencil and similar) adds real pressure
 - Zoom with a pinch, a scroll or the +/− buttons, for detailed work on a single tile
 - "Show one tile" button: highlights the single tile that everything else is copied from
 - Undo, Start over, and Save picture: on phones and tablets the share sheet opens, so "Save Image" puts it in Photos; on computers it downloads a PNG
 - Light by default, with dark mode following the device setting
 - Works on phones, tablets and desktops; one self-contained file with no build step
+- An About page (`public/about.html`) with a How it works guide, linked from the logo, the "?" button and the Pattern drawer
 
 ## How it works
 
@@ -24,7 +25,7 @@ Every repeating flat pattern follows exactly one of 17 symmetry groups. Each gro
 
 The app never draws the whole pattern. Each bit of a stroke is drawn once per move into a single offscreen tile, and that tile is then repeated across the screen as a pattern fill along its two lattice vectors. Changing pattern or pressing Undo clears the tile and replays the saved strokes through the new moves, so one drawing can be seen all 17 ways.
 
-All of this lives in `public/index.html`: the `GROUPS` table holds the 17 groups, and the `Engine` does the copying and tiling.
+All of the painting lives in `public/index.html`: the `GROUPS` table holds the 17 groups, and the `Engine` does the copying and tiling.
 
 | Lattice | Groups |
 | --- | --- |

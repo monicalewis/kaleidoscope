@@ -1,0 +1,163 @@
+:root {
+  color-scheme: light;
+  /* Kaleidoscoping palette (same paints as the app) on Hueprint's About layout. */
+  --color-bg:#FFFFFF;
+  --color-surface:#F3F2EE;
+  --color-text:#16181F;
+  --color-accent:#2B59C3;
+  --color-neutral-100:#FFF8DC;
+  --color-neutral-800:#5C6170;
+  --color-divider:color-mix(in srgb, var(--color-text) 16%, transparent);
+  --space-2:8.8px;
+  --space-3:13.2px;
+  --space-4:17.6px;
+  --space-8:35.2px;
+  --radius-md:16px;
+  --radius-lg:28px;
+  --shadow-md:0 3px 10px #2e2b2529;
+  --cta:#2F6FE0;
+  --cta-hover:#2A62C8;
+  --cta-active:#2456B0;
+  --band:#F6F4EF;
+}
+* {box-sizing:border-box}
+body {margin:0;min-height:100vh;background:var(--color-bg);color:var(--color-text);font-family:'Lexend',system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a:focus-visible,button:focus-visible {outline:2px solid var(--color-accent);outline-offset:3px}
+
+.about {max-width:1180px;margin:0 auto;padding:clamp(40px,7vw,96px) clamp(16px,4vw,48px) var(--space-8);display:flex;flex-direction:column;gap:clamp(32px,5vw,56px)}
+
+/* 1. Bio row */
+.about-bio {display:flex;flex-wrap:wrap;gap:clamp(28px,6vw,88px);align-items:flex-start}
+.about-photo-col {flex:0 1 220px;min-width:0;display:flex;flex-direction:column;gap:var(--space-3)}
+.about-photo {width:min(100%,220px);aspect-ratio:1;height:auto;border-radius:999px;object-fit:cover;display:block}
+.about-namecard {display:flex;flex-direction:column;gap:2px;padding-left:4px}
+.about-namecard strong {font-size:17px}
+.about-namecard span {font-size:15px;color:var(--color-neutral-800)}
+
+.about-text-col {flex:1 1 440px;min-width:0;display:flex;flex-direction:column;gap:clamp(28px,3.5vw,40px);max-width:640px}
+.about-heading {display:flex;flex-direction:column;gap:var(--space-2)}
+.about-eyebrow {font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--color-neutral-800)}
+.about h1 {margin:0 0 0 -.03em;font-weight:600;letter-spacing:-0.025em;font-size:clamp(38px,5vw,64px);line-height:1.05;text-wrap:balance}
+.about-copy {display:flex;flex-direction:column;gap:var(--space-4);font-size:clamp(17px,1.6vw,19px);line-height:1.6;max-width:60ch}
+.about-copy p {margin:0;text-wrap:pretty}
+
+/* 2. Painting row */
+.about-painting {display:flex;flex-direction:column;gap:clamp(20px,3vw,32px)}
+/* Keep the painting and the sticky note side by side; they only stack at the
+   same 759px breakpoint where the bio photo snaps to its narrow layout. */
+.about-painting-row {display:flex;flex-wrap:nowrap;gap:clamp(28px,4vw,56px);align-items:center}
+.about-figure {position:relative;margin:0;flex:0 1 560px;min-width:0;max-width:560px;display:flex;flex-direction:column;align-items:center;gap:var(--space-3)}
+
+.about-frame {position:relative;width:100%;padding:clamp(20px,3.4vw,34px);border-radius:8px;transform-origin:center;background:linear-gradient(135deg,#6e4a0e 0%,#f6d77a 14%,#b8862a 30%,#fff0b3 46%,#a8781e 60%,#f3cf6a 78%,#7a5410 100%);box-shadow:0 34px 60px -24px rgba(60,35,10,.7), inset 0 0 0 3px #5a3c0a, inset 0 0 0 7px #f0cc6a, inset 0 0 0 10px #8a6216, inset 0 0 18px 12px rgba(90,60,10,.35)}
+.about-rosette {position:absolute;width:clamp(30px,5vw,46px);aspect-ratio:1;border-radius:999px;background:radial-gradient(circle at 38% 34%,#fff6cf 0 12%,#f2cf6b 24%,#b8862a 52%,#6e4a0e 74%,#c99a36 76%,#7a5410 100%);box-shadow:0 3px 6px rgba(60,35,10,.45)}
+.about-rosette.tl {left:-6px;top:-6px}
+.about-rosette.tr {right:-6px;top:-6px}
+.about-rosette.bl {left:-6px;bottom:-6px}
+.about-rosette.br {right:-6px;bottom:-6px}
+.about-crest {position:absolute;left:50%;top:-14px;transform:translateX(-50%);width:clamp(70px,12vw,110px);height:clamp(26px,4vw,38px);border-radius:999px 999px 18px 18px;background:radial-gradient(ellipse at 50% 30%,#fff6cf 0 14%,#f2cf6b 30%,#b8862a 62%,#6e4a0e 100%);box-shadow:0 4px 8px rgba(60,35,10,.45)}
+.about-frame-bead {padding:clamp(6px,1vw,9px);background:radial-gradient(circle,#fff0b3 0 28%,#c99a36 34%,#6e4a0e 68%) 0 0/9px 9px;box-shadow:inset 0 0 0 2px #5a3c0a}
+.about-frame-liner {padding:clamp(12px,2.2vw,22px);background:#efe5cf;box-shadow:inset 0 3px 10px rgba(60,35,10,.35)}
+.about-painting-img {display:block;width:100%;height:auto;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+
+.about-trophy {opacity:0;position:absolute;right:clamp(-56px,-5vw,-24px);bottom:clamp(-48px,-4vw,-20px);z-index:2;width:clamp(96px,16vw,150px)}
+.about-trophy svg {display:block;width:100%;height:auto;transform:rotate(7deg);filter:drop-shadow(0 10px 14px rgba(60,40,10,.22))}
+
+.about-note-col {flex:1 1 260px;min-width:0;max-width:360px;display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-4)}
+.about-note {position:relative;transform:rotate(-1.5deg);padding:clamp(18px,2.4vw,24px);background:var(--color-neutral-100);border-radius:var(--radius-md);box-shadow:var(--shadow-md);display:flex;flex-direction:column;gap:2px;font-family:'Caveat',cursive;color:var(--color-accent)}
+.about-note strong {font-family:'Caveat',cursive;font-size:32px;font-weight:700;line-height:1}
+.about-note p {margin:0;font-family:'Caveat',cursive;font-size:23px;font-weight:500;line-height:1.25;text-wrap:pretty}
+
+.about-arrow {position:absolute;overflow:visible;color:var(--color-accent)}
+.about-arrow-left {left:-96px;top:28px}
+.about-arrow-up {left:36px;top:-78px;display:none}
+.about-painting-row[data-stacked="true"] .about-arrow-left {display:none}
+.about-painting-row[data-stacked="true"] .about-arrow-up {display:block}
+
+/* 3. Contact + CTA */
+.about-contact {display:flex;flex-direction:column;gap:clamp(24px,3vw,32px);max-width:640px}
+.about-hello-actions {display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
+
+.about-btn {display:inline-flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;text-decoration:none;font-family:'Lexend',system-ui,-apple-system,sans-serif;font-weight:600;font-size:16px;line-height:1.2;color:var(--color-text);background:transparent;border:1px solid var(--color-divider);border-radius:999px;padding:12px 20px;transition:background .15s ease}
+.about-btn:hover {background:color-mix(in srgb, var(--color-text) 7%, transparent)}
+.about-btn:active {background:color-mix(in srgb, var(--color-text) 14%, transparent)}
+.about-btn svg {display:block;flex:none}
+.about-btn-icon {width:46px;height:46px;padding:0}
+
+.about-cta-row {display:flex;justify-content:center;margin-top:8px}
+.about-cta {display:inline-flex;align-items:center;justify-content:center;gap:12px;width:100%;max-width:380px;background:var(--cta);color:#fff;border-radius:999px;padding:20px 32px;font-size:19px;font-weight:700;line-height:1.3;text-decoration:none;transition:background .15s ease}
+.about-cta svg {flex:none}
+.about-cta:hover {background:var(--cta-hover)}
+.about-cta:active {background:var(--cta-active)}
+
+@media (prefers-reduced-motion: reduce) {
+  .about-cta,.about-btn {transition:none}
+}
+
+/* Keep one painting in the reading order; the desktop grid places it below the bio. */
+.about-bio { display:grid; grid-template-columns:minmax(0,220px) minmax(0,640px); grid-template-areas:"photo heading" "photo intro" "photo closing" "painting painting"; column-gap:clamp(28px,6vw,88px); row-gap:var(--space-4); }
+.about-photo-col { grid-area:photo; }
+.about-text-col { display:contents; }
+.about-heading { grid-area:heading; margin-bottom:12px; }
+.about-intro { grid-area:intro; }
+.about-closing { grid-area:closing; }
+.about-painting { grid-area:painting; margin-top:clamp(24px,4vw,40px); }
+.about-photo-col .about-hello-actions { padding-left:4px; flex-direction:column; align-items:stretch; gap:2px; }
+.about-photo-col .about-btn { justify-content:flex-start; padding:10px 0; border:0; border-radius:0; font-size:14px; gap:8px; }
+@media (max-width:759px) {
+  .about-bio { grid-template-columns:clamp(96px,28vw,120px) minmax(0,1fr); grid-template-areas:"photo heading" "intro intro" "painting painting" "closing closing"; column-gap:18px; row-gap:24px; }
+  .about-photo-col { max-width:120px; margin:0; align-self:center; }
+  .about-heading { margin:0; align-self:center; }
+  .about h1 { font-size:clamp(28px,8vw,36px); line-height:1.08; }
+  .about-painting { margin:24px 0; }
+  .about-painting-row { flex-direction:column; align-items:center; gap:72px; }
+  .about-figure { max-width:calc(100% - 24px); }
+  .about-note-col { max-width:100%; }
+}
+
+@media (max-width:759px) {
+  .about-photo-col .about-namecard,
+  .about-photo-col .about-hello-actions,
+  .about-eyebrow { display:none; }
+}
+
+
+/* Shared header and footer (from Hueprint's site chrome) */
+.site-header,.site-footer { max-width:1180px; width:100%; margin:0 auto; box-sizing:border-box; padding:17.6px clamp(16px,4vw,48px); }
+.site-header { display:flex; align-items:center; justify-content:space-between; gap:16px; position:sticky; top:0; z-index:40; background:var(--color-bg); }
+.site-logo { display:flex; align-items:center; gap:10px; flex:none; color:inherit; text-decoration:none; font-size:clamp(20px,2.2vw,24px); line-height:1; font-weight:600; letter-spacing:-0.02em; }
+.site-logo svg { display:block; flex:none; width:30px; height:30px; border-radius:23%; box-shadow:0 1px 3px rgba(22,24,31,.24); }
+.k-header-cta { flex:none; color:var(--color-text); text-decoration:none; font-weight:600; font-size:15px; padding:10px 16px; border-radius:999px; border:1px solid var(--color-divider); }
+.k-header-cta:hover { background:color-mix(in srgb, var(--color-text) 7%, transparent); }
+.site-footer { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; font-size:13px; color:var(--color-neutral-800); }
+.site-footer a { color:inherit; text-decoration:none; }
+.site-footer a:hover { color:var(--color-text); text-decoration:underline; }
+.site-logo:focus-visible,.site-footer a:focus-visible,.k-header-cta:focus-visible { outline:2px solid var(--color-accent); outline-offset:3px; }
+.about { padding-top:8px; }
+.about-small { font-size:14px; line-height:1.5; color:var(--color-neutral-800); }
+
+/* How it works (layout from Hueprint's landing page) */
+.k-how { display:flex; flex-direction:column; gap:clamp(20px,3vw,32px); padding:clamp(40px,6vw,72px) 0; background:var(--band); box-shadow:0 0 0 100vmax var(--band); clip-path:inset(0 -100vmax); scroll-margin-top:72px; }
+.k-how h2 { margin:0; font-weight:600; letter-spacing:-0.02em; font-size:clamp(30px,4vw,48px); line-height:1.05; }
+.k-steps { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr)); gap:clamp(16px,2vw,24px); }
+.k-step { display:flex; flex-direction:column; gap:16px; padding:clamp(20px,2.6vw,28px); border-radius:24px; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.05),0 10px 28px -14px rgba(20,30,40,.18); }
+.k-step-head { display:flex; align-items:center; gap:12px; }
+.k-num { flex:none; width:34px; height:34px; border-radius:999px; background:var(--cta); color:#fff; font:700 15px/34px 'Lexend',system-ui,sans-serif; text-align:center; }
+.k-step h3 { margin:0; font-weight:600; letter-spacing:-0.015em; font-size:clamp(20px,2vw,24px); line-height:1.2; }
+.k-step p { margin:0; font-size:16px; line-height:1.55; color:var(--color-neutral-800); max-width:48ch; text-wrap:pretty; }
+.k-step p b { color:var(--color-text); font-weight:600; }
+.k-thumbs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+.k-thumb { margin:0; display:flex; flex-direction:column; gap:6px; align-items:stretch; font-size:13px; font-weight:600; text-align:center; }
+.k-thumb svg { display:block; width:100%; height:auto; border-radius:12px; box-shadow:0 0 0 1px var(--color-divider); }
+.k-thumb.is-on svg { box-shadow:0 0 0 3px var(--color-text); }
+.k-paints { display:flex; flex-wrap:wrap; align-items:center; gap:14px 24px; }
+.k-swatches { display:flex; flex-wrap:wrap; gap:8px; }
+.k-swatches svg { width:44px; height:39px; }
+.k-sizes { display:flex; gap:8px; }
+.k-size { display:flex; flex-direction:column; align-items:center; gap:2px; font-size:13px; font-weight:600; padding:6px 4px; border-radius:12px; background:var(--color-surface); }
+.k-size svg { width:60px; height:27px; }
+.k-flow { display:flex; align-items:center; gap:12px; }
+.k-art { display:block; height:auto; border-radius:14px; box-shadow:0 0 0 1px var(--color-divider); min-width:0; }
+.k-flow .k-art:first-child:not(:last-child) { width:34%; max-width:120px; }
+.k-flow .k-art:last-child { flex:1 1 auto; width:60%; max-width:300px; }
+.k-arrow { flex:none; font-size:26px; color:var(--color-neutral-800); }
+@media (max-width:520px) { .k-thumbs { grid-template-columns:repeat(2,minmax(0,1fr)); } }
