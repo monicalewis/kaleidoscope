@@ -59,7 +59,9 @@ a.btn { color: inherit; text-decoration: none; }
 .brandlink:focus-visible { outline: 3px solid #3A86FF; outline-offset: 3px; }
 .drawerHead .small a { color: inherit; font-weight: 600; text-underline-offset: 2px; }
 @media (max-width: 480px) { .btn.help { display: none; } }
-@media (max-width: 400px) { .brand { font-size: 19px; gap: 7px; } .brand svg { width: 28px; height: 28px; } .top { gap: 6px; } }
+@media (max-width: 400px) { .brand { font-size: 18px; gap: 6px; } .brand svg { width: 26px; height: 26px; } .top { gap: 4px; } .top .btn { min-width: 38px; height: 42px; } }
+@media (max-width: 340px) { .brandlink span { display: none; } }
+.brandlink span { overflow: hidden; text-overflow: ellipsis; }
 .swipe { overflow: visible; filter: drop-shadow(0 1px 1.2px rgba(22,24,31,0.22)); }
 @media (prefers-color-scheme: dark) { .swipe { filter: drop-shadow(0 0 1.4px rgba(255,255,255,0.3)); } }
 .spacer { flex: 1; }
@@ -114,6 +116,9 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
     <a class="btn help" id="help" href="about.html#how" data-ka="about_link:help" aria-label="How it works"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><path d="M9.4 9.3a2.7 2.7 0 0 1 5.2.9c0 1.8-2.6 2.3-2.6 4"/><path d="M12 17.4h.01"/></svg></a>
     <button type="button" class="btn" id="undo" aria-label="Undo" disabled>
       <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+    </button>
+    <button type="button" class="btn" id="redo" aria-label="Redo" disabled>
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>
     </button>
     <button type="button" class="btn" id="clear" aria-label="Start over">
       <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
@@ -359,7 +364,7 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
   };
 
   /* ---------- State ---------- */
-  var st = { group: 'p4', color: PAINTS[0].hex, size: 'm', strokes: [], history: [], active: {}, W: 0, H: 0, dpr: 1, L: 0, engine: null, raf: 0, zoom: 1, panX: 0, panY: 0, touches: {}, ignored: {}, pinch: null, zoomTimer: 0, showTile: false, toastTimer: 0, repairRaf: 0 };
+  var st = { group: 'p4', color: PAINTS[0].hex, size: 'm', strokes: [], history: [], future: [], active: {}, W: 0, H: 0, dpr: 1, L: 0, engine: null, raf: 0, zoom: 1, panX: 0, panY: 0, touches: {}, ignored: {}, pinch: null, zoomTimer: 0, showTile: false, toastTimer: 0, repairRaf: 0 };
   var $ = function (id) { return document.getElementById(id); };
   var cvs = $('paint'), ctx = cvs.getContext('2d');
   var thumbScratch = document.createElement('canvas');
@@ -542,7 +547,7 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
     var k = { color: st.color, size: base / L, base: base, pts: [], t0: e.timeStamp, dist: 0, pen: e.pointerType === 'pen', press: pressOf(e),
       ph: [Math.random() * 6.283, Math.random() * 6.283, Math.random() * 6.283] };
     k.pts.push([p0[0] / L, p0[1] / L, widthAt(k, 0) / L]);
-    st.strokes.push(k); st.history.push({ type: 'stroke' }); st.active[e.pointerId] = k;
+    st.strokes.push(k); st.history.push({ type: 'stroke' }); st.future = []; st.active[e.pointerId] = k;
     if (window.KA) KA.stroke();
     st.engine.draw(k.color, k.size, k.pts, 0);
     schedule(); setHint(false); updateUndo();
@@ -604,14 +609,24 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
   cvs.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
   /* ---------- Undo, start over, save ---------- */
-  function updateUndo() { $('undo').disabled = st.history.length === 0; }
+  function updateUndo() { $('undo').disabled = st.history.length === 0; $('redo').disabled = st.future.length === 0; }
   function setHint(show) { $('hint').classList.toggle('gone', !show); }
   function undo() {
     var h = st.history.pop();
     if (!h) return;
     if (window.KA) KA.track('undo');
-    if (h.type === 'stroke') st.strokes.pop();
-    else if (h.type === 'clear') st.strokes = h.strokes;
+    if (h.type === 'stroke') st.future.push({ type: 'stroke', stroke: st.strokes.pop() });
+    else if (h.type === 'clear') { st.strokes = h.strokes; st.future.push({ type: 'clear' }); }
+    st.active = {};
+    rebuild(); updateUndo(); setHint(st.strokes.length === 0);
+  }
+  // Redo puts back what Undo took away, until something new is painted.
+  function redo() {
+    var f = st.future.pop();
+    if (!f) return;
+    if (window.KA) KA.track('redo');
+    if (f.type === 'stroke') { st.strokes.push(f.stroke); st.history.push({ type: 'stroke' }); }
+    else { st.history.push({ type: 'clear', strokes: st.strokes }); st.strokes = []; }
     st.active = {};
     rebuild(); updateUndo(); setHint(st.strokes.length === 0);
   }
@@ -619,7 +634,7 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
     if (!st.strokes.length) return;
     if (window.KA) KA.track('clear');
     st.history.push({ type: 'clear', strokes: st.strokes });
-    st.strokes = []; st.active = {};
+    st.strokes = []; st.future = []; st.active = {};
     rebuild(); updateUndo(); setHint(true);
   }
   // Phones and tablets get the share sheet, whose "Save Image" puts the picture in Photos.
@@ -651,6 +666,7 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
     }, 'image/png');
   }
   $('undo').addEventListener('click', undo);
+  $('redo').addEventListener('click', redo);
   $('clear').addEventListener('click', clearAll);
   $('save').addEventListener('click', save);
 
@@ -809,6 +825,7 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
   /* ---------- Keyboard and theme ---------- */
   document.addEventListener('keydown', function (e) {
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); undo(); }
+    else if ((e.metaKey || e.ctrlKey) && ((e.shiftKey && (e.key === 'z' || e.key === 'Z')) || e.key === 'y' || e.key === 'Y')) { e.preventDefault(); redo(); }
     else if (e.key === 'Escape') closeDrawers();
   });
   if (darkQuery) {

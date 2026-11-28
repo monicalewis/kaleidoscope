@@ -5,7 +5,7 @@ const GROUPS = ['p1', 'p2', 'pm', 'pg', 'cm', 'pmm', 'pmg', 'pgg', 'cmm', 'p4', 
 const PAINTS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'brown', 'gray', 'white', 'black'];
 // event -> allowed values (null: the event carries no value)
 const EVENTS = {
-  page_view: null, first_stroke: null, activity: null, undo: null, clear: null, save_cancel: null, how_view: null,
+  page_view: null, first_stroke: null, activity: null, undo: null, redo: null, clear: null, save_cancel: null, how_view: null,
   restore: null, // num = strokes brought back by autosave
   glitch: ['context_lost', 'palm_ignored', 'stale_touch'],
   drawer_open: ['pattern', 'color', 'size'],

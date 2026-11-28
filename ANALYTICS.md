@@ -32,7 +32,7 @@ Every app event also records `grp`, the pattern in use at the time.
 | size_change | thin, medium, thick | Picking a brush size |
 | tile_toggle | on, off | The "show one tile" button |
 | zoom | in, out, pinch, wheel | Zoom buttons each tap; pinch and wheel once per gesture burst |
-| undo, clear | | Undo and Start over |
+| undo, redo, clear | | Undo, Redo and Start over |
 | save | share, download | Share sheet opened (phones, tablets) or PNG downloaded |
 | save_cancel | | Share sheet closed without saving |
 | about_link | logo, help, drawer | Ways from the app to About |
