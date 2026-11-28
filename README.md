@@ -7,10 +7,11 @@ Built for kids (roughly 6 to 10), and inspired by the PolyPaint exhibit at the N
 ## Features
 
 - All 17 wallpaper groups, from simple slides (p1) to the snowflake (p6m)
-- Starts on Snowflake; the other patterns are in the Pattern drawer
+- Starts on Snowflake (first in the Pattern drawer); the other 16 patterns are one tap away
 - 12 paint colors, 3 brush sizes
-- Brush thickness responds to stylus pressure (Apple Pencil and similar) or, with a finger or mouse, to drawing speed
+- Hand-painted strokes: each one tapers in and gently swells and thins as it goes; a stylus (Apple Pencil and similar) adds real pressure
 - Zoom with a pinch, a scroll or the +/− buttons, for detailed work on a single tile
+- "Show one tile" button: highlights the single tile that everything else is copied from
 - Undo, Start over, and Save picture (PNG)
 - Light by default, with dark mode following the device setting
 - Works on phones, tablets and desktops; one self-contained file with no build step
