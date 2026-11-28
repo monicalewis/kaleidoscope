@@ -1,7 +1,11 @@
 /* Kaleidoscoping usage analytics.
    Sends small, anonymous events to /api/events on the same site. No cookies, no drawings,
-   no IP addresses. Per-tab session ID only (resets after 30 idle minutes), plus a "has
-   visited before" flag. Skipped on localhost and in browsers that opted out on stats.html. */
+   no IP addresses, no names or accounts.
+   - Browser ID: a random ID kept in this browser's localStorage, so the stats can count users
+     and returning users. It isn't linked to a person, and the server stores only a hash of it.
+   - Session ID: random per tab, resets after 30 idle minutes (one "visit").
+   Events are bundled and sent every few seconds, and when the page is hidden or closed.
+   Skipped on localhost and in browsers that opted out on stats.html. */
 (function () {
   var page = /about/.test(location.pathname) ? 'about' : 'app';
   var off = ['localhost', '127.0.0.1', ''].indexOf(location.hostname) >= 0 || location.protocol === 'file:';
@@ -12,6 +16,12 @@
       var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16);
     });
   }
+  // Anonymous browser ID (stays until the browser's site data is cleared).
+  var visitor = null;
+  try {
+    visitor = localStorage.getItem('kaleido.browser');
+    if (!/^[a-f0-9-]{36}$/.test(visitor || '')) { visitor = rid(); localStorage.setItem('kaleido.browser', visitor); }
+  } catch (e) {}
   // A visit is "returning" if this browser had been here before the visit began.
   var session, isReturn = false;
   try {
@@ -25,46 +35,71 @@
     sessionStorage.setItem('kaleido.active', String(Date.now()));
   } catch (e) { session = rid(); }
 
-  function outbox() { try { return JSON.parse(sessionStorage.getItem('kaleido.outbox') || '[]'); } catch (e) { return []; } }
-  function keep(items) { try { sessionStorage.setItem('kaleido.outbox', JSON.stringify(items.slice(-60))); } catch (e) {} }
-  function deliver(body) {
-    if (!window.fetch) return;
+  // Outbox: events wait here (and survive a page change) until the server confirms them.
+  var KEY = 'kaleido.outbox.' + page, store = true;
+  try { sessionStorage.setItem('kaleido.probe', '1'); } catch (e) { store = false; }
+  var memory = [];
+  function outbox() { if (!store) return memory; try { return JSON.parse(sessionStorage.getItem(KEY) || '[]'); } catch (e) { return []; } }
+  function keep(items) { items = items.slice(-200); if (!store) { memory = items; return; } try { sessionStorage.setItem(KEY, JSON.stringify(items)); } catch (e) {} }
+  var sending = false, timer = 0;
+  function later(ms) { if (!timer) timer = setTimeout(function () { timer = 0; flush(false); }, ms); }
+  function flush(leaving) {
+    if (off || !window.fetch) return;
+    var items = outbox();
+    if (!items.length || (sending && !leaving)) return;
+    clearTimeout(timer); timer = 0;
+    var batch = items.slice(0, 40), now = Date.now();
+    var body = { session: session, visitor: visitor, page: page, is_return: isReturn, referrer: document.referrer,
+      events: batch.map(function (e) { var c = {}; for (var k in e) if (k !== 't') c[k] = e[k]; c.age_ms = Math.max(0, Math.min(86400000, now - e.t)); return c; }) };
+    var ids = batch.map(function (e) { return e.id; });
+    sending = true;
     fetch('/api/events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true })
-      .then(function (r) { if (r.ok || r.status === 400) keep(outbox().filter(function (b) { return b.id !== body.id; })); })
-      .catch(function () {});
+      .then(function (r) {
+        sending = false;
+        if (r.ok || r.status === 400 || r.status === 413) {
+          keep(outbox().filter(function (e) { return ids.indexOf(e.id) < 0; }));
+          if (outbox().length) later(1000);
+        } else later(15000); // busy (429) or offline: try again in a bit
+      })
+      .catch(function () { sending = false; later(15000); });
   }
+
   var context = function () { return {}; };
   function track(event, props) {
     props = props || {};
     var ctx = context() || {};
-    var body = { id: rid(), session: session, event: event, page: page, is_return: isReturn, referrer: document.referrer };
-    body.value = props.value == null ? null : props.value;
-    body.grp = props.grp !== undefined ? props.grp : (ctx.grp || null);
-    if (props.num != null) body.num = props.num;
-    if (props.duration_ms != null) body.duration_ms = props.duration_ms;
-    try { sessionStorage.setItem('kaleido.active', String(Date.now())); } catch (e) {}
+    var e = { id: rid(), event: event, t: Date.now() };
+    e.value = props.value == null ? null : props.value;
+    e.grp = props.grp !== undefined ? props.grp : (ctx.grp || null);
+    if (props.num != null) e.num = props.num;
+    if (props.duration_ms != null) e.duration_ms = props.duration_ms;
+    try { sessionStorage.setItem('kaleido.active', String(Date.now())); } catch (err) {}
     if (off) return;
-    // Kept until the server answers, so a click that leaves the page isn't lost.
-    keep(outbox().concat([body]));
-    deliver(body);
+    var o = outbox(); o.push(e); keep(o);
+    if (o.length >= 20) flush(false); else later(4000);
   }
 
-  // Strokes and play time are summed and sent when the page is hidden, not one event per stroke.
+  // Strokes and on-screen time are summed: sent every minute while the app is open,
+  // and when it's hidden or closed, rather than one event per stroke.
   var strokes = 0, firstStroke = false, visibleSince = document.visibilityState === 'visible' ? Date.now() : 0, visibleMs = 0;
   function stroke() {
     strokes++;
     if (!firstStroke) { firstStroke = true; track('first_stroke'); }
   }
-  function flush() {
-    if (visibleSince) { visibleMs += Date.now() - visibleSince; visibleSince = 0; }
-    if (strokes > 0 || visibleMs >= 5000) track('activity', { num: strokes, duration_ms: Math.min(visibleMs, 6 * 3600 * 1000) });
-    strokes = 0; visibleMs = 0;
+  function sumUp() {
+    var now = Date.now();
+    if (visibleSince) { visibleMs += now - visibleSince; visibleSince = document.visibilityState === 'visible' ? now : 0; }
+    if (strokes > 0 || visibleMs >= 5000) {
+      track('activity', { num: strokes, duration_ms: Math.min(visibleMs, 6 * 3600 * 1000) });
+      strokes = 0; visibleMs = 0;
+    }
   }
+  setInterval(function () { if (document.visibilityState === 'visible') sumUp(); }, 60000);
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'hidden') flush();
+    if (document.visibilityState === 'hidden') { sumUp(); visibleSince = 0; flush(true); }
     else visibleSince = Date.now();
   });
-  window.addEventListener('pagehide', function () { if (visibleSince || strokes) flush(); });
+  window.addEventListener('pagehide', function () { sumUp(); visibleSince = 0; flush(true); });
 
   // Pinch and scroll-wheel zoom fire constantly; count one per gesture burst.
   var lastZoom = {};
@@ -80,11 +115,12 @@
     if (!el) return;
     var parts = el.getAttribute('data-ka').split(':');
     track(parts[0], { value: parts[1] || null });
+    flush(true); // these usually leave the page
   }, true);
 
   window.KA = { track: track, stroke: stroke, zoom: zoom, setContext: function (fn) { context = fn; }, page: page, enabled: !off };
-  if (!off) outbox().forEach(deliver);
   track('page_view');
+  flush(false);
 
   // About page: did the How it works section come into view?
   if (page === 'about' && window.IntersectionObserver) {

@@ -47,6 +47,19 @@ async function readJson(request, maxBytes) {
   try { return JSON.parse(text); } catch { throw new HttpError(400, 'Invalid JSON.'); }
 }
 
+// One event from the browser: returns the row values, or null if anything is off.
+function checkEvent(e) {
+  if (!e || !uuid(e.id) || !Object.prototype.hasOwnProperty.call(EVENTS, e.event)) return null;
+  const allowed = EVENTS[e.event];
+  const value = e.value == null ? null : e.value;
+  if (allowed ? !allowed.includes(value) : value !== null) return null;
+  const grp = e.grp == null ? null : e.grp;
+  if (grp !== null && !GROUPS.includes(grp)) return null;
+  const num = int(e.num, 100000), duration = int(e.duration_ms, 6 * 3600 * 1000), age = int(e.age_ms, 86400000);
+  if (num === undefined || duration === undefined) return null;
+  return { id: e.id, event: e.event, value, grp, num, duration, age: age || 0 };
+}
+
 async function recordEvent(request, env) {
   if (request.method !== 'POST') throw new HttpError(405, 'Use POST.');
   const url = new URL(request.url);
@@ -55,25 +68,27 @@ async function recordEvent(request, env) {
     const { success } = await env.EVENT_LIMIT.limit({ key: request.headers.get('CF-Connecting-IP') || 'unknown' });
     if (!success) throw new HttpError(429, 'Please retry later.');
   }
-  const b = await readJson(request, 2000);
-  if (!uuid(b.id) || !uuid(b.session)) throw new HttpError(400, 'Invalid id.');
-  if (!Object.prototype.hasOwnProperty.call(EVENTS, b.event)) throw new HttpError(400, 'Unknown event.');
+  const b = await readJson(request, 16000);
+  // The browser bundles events (up to 40) into one request; a lone event is accepted too.
+  const list = Array.isArray(b.events) ? b.events : [b];
+  if (!list.length || list.length > 40) throw new HttpError(400, 'Send 1 to 40 events.');
+  if (!uuid(b.session)) throw new HttpError(400, 'Invalid session.');
   if (!PAGES.includes(b.page)) throw new HttpError(400, 'Unknown page.');
-  const allowed = EVENTS[b.event];
-  const value = b.value == null ? null : b.value;
-  if (allowed ? !allowed.includes(value) : value !== null) throw new HttpError(400, 'Invalid value.');
-  const grp = b.grp == null ? null : b.grp;
-  if (grp !== null && !GROUPS.includes(grp)) throw new HttpError(400, 'Invalid pattern.');
-  const num = int(b.num, 100000), duration = int(b.duration_ms, 6 * 3600 * 1000);
-  if (num === undefined || duration === undefined) throw new HttpError(400, 'Invalid number.');
+  // The browser's random ID is hashed, so the stored value can't be matched back to a browser.
+  const visitor = uuid(b.visitor) ? (await sha('kaleido:' + b.visitor)).slice(0, 32) : null;
   let referrer = null;
   try { const host = new URL(b.referrer).hostname.slice(0, 200); if (host && host !== url.hostname) referrer = host; } catch {}
   const ua = request.headers.get('user-agent') || '';
-  await env.DB.prepare(
-    'INSERT OR IGNORE INTO k_events (id, session_id, event, page, value, grp, num, duration_ms, is_return, country, device, platform, referrer_host, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
-  ).bind(b.id, b.session, b.event, b.page, value, grp, num, duration, b.is_return ? 1 : 0,
-    request.cf?.country || null, /Mobile|Android|iPhone|iPad/i.test(ua) ? 'mobile' : 'desktop', platformFor(ua), referrer, Date.now()).run();
-  return json({ recorded: true });
+  const device = /Mobile|Android|iPhone|iPad/i.test(ua) ? 'mobile' : 'desktop', platform = platformFor(ua);
+  const country = request.cf?.country || null, now = Date.now();
+  const rows = list.map(checkEvent).filter(Boolean);
+  if (rows.length) {
+    const stmt = env.DB.prepare(
+      'INSERT OR IGNORE INTO k_events (id, session_id, visitor_id, event, page, value, grp, num, duration_ms, is_return, country, device, platform, referrer_host, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+    await env.DB.batch(rows.map((r) => stmt.bind(r.id, b.session, visitor, r.event, b.page, r.value, r.grp, r.num, r.duration,
+      b.is_return ? 1 : 0, country, device, platform, referrer, now - r.age)));
+  }
+  return json({ recorded: rows.length, rejected: list.length - rows.length });
 }
 
 async function sha(text) {
@@ -91,18 +106,35 @@ async function stats(request, env) {
   const tz = Math.min(840, Math.max(-720, parseInt(url.searchParams.get('tz') || '0', 10) || 0)); // minutes east of UTC
   const since = Date.now() - days * 86400000;
   const q = (sql, ...args) => env.DB.prepare(sql).bind(...args);
-  const [totals, daily, byEvent, features, saved, firstGroups, strokes, audience] = await env.DB.batch([
+  const ACTIONS = "('drawer_open','pattern_change','color_change','size_change','tile_toggle','zoom','undo','redo','clear','save','save_cancel','about_link')";
+  const [totals, users, daily, byEvent, features, saved, firstGroups, strokes, lengths, median, audience] = await env.DB.batch([
     q(`SELECT COUNT(DISTINCT session_id) AS visits,
          COUNT(DISTINCT CASE WHEN page='app' THEN session_id END) AS app_visits,
          COUNT(DISTINCT CASE WHEN page='about' THEN session_id END) AS about_visits,
          COUNT(DISTINCT CASE WHEN event='first_stroke' THEN session_id END) AS painters,
          COALESCE(SUM(CASE WHEN event='activity' THEN num END), 0) AS strokes,
          COALESCE(SUM(CASE WHEN event='activity' AND session_id IN (SELECT session_id FROM k_events WHERE event='first_stroke' AND created_at >= ?1) THEN duration_ms END), 0) AS painter_ms,
+         COALESCE(SUM(CASE WHEN event='activity' AND page='app' THEN duration_ms END), 0) AS app_ms,
+         SUM(event IN ${ACTIONS}) AS actions,
          SUM(event='save') AS saves,
          COUNT(DISTINCT CASE WHEN event='save' THEN session_id END) AS savers,
+         COUNT(DISTINCT CASE WHEN event='drawer_open' THEN session_id END) AS drawer_visits,
+         COUNT(DISTINCT CASE WHEN event='pattern_change' THEN session_id END) AS pattern_visits,
          COUNT(DISTINCT CASE WHEN event='page_view' AND is_return=1 THEN session_id END) AS returning_visits
        FROM k_events WHERE created_at >= ?1`, since),
+    // Users = distinct anonymous browsers. New = first ever seen inside the range.
+    q(`SELECT COUNT(*) AS users,
+         SUM(first_seen >= ?1) AS new_users,
+         SUM(visits >= 2) AS multi_visit_users,
+         SUM(days >= 2) AS multi_day_users,
+         COALESCE(SUM(visits), 0) AS visits_with_id
+       FROM (SELECT visitor_id,
+               (SELECT MIN(created_at) FROM k_events e2 WHERE e2.visitor_id = e.visitor_id) AS first_seen,
+               COUNT(DISTINCT session_id) AS visits,
+               COUNT(DISTINCT date(created_at / 1000 + ?2 * 60, 'unixepoch')) AS days
+             FROM k_events e WHERE created_at >= ?1 AND visitor_id IS NOT NULL GROUP BY visitor_id)`, since, tz),
     q(`SELECT date(created_at / 1000 + ?2 * 60, 'unixepoch') AS day, COUNT(DISTINCT session_id) AS visits,
+         COUNT(DISTINCT visitor_id) AS users,
          COUNT(DISTINCT CASE WHEN event='first_stroke' THEN session_id END) AS painters, SUM(event='save') AS saves
        FROM k_events WHERE created_at >= ?1 GROUP BY day ORDER BY day`, since, tz),
     q(`SELECT event, COUNT(*) AS n, COUNT(DISTINCT session_id) AS visits FROM k_events
@@ -114,6 +146,12 @@ async function stats(request, env) {
     q(`SELECT CASE WHEN t <= 5 THEN '1-5' WHEN t <= 20 THEN '6-20' WHEN t <= 50 THEN '21-50' WHEN t <= 150 THEN '51-150' ELSE '151+' END AS bucket, COUNT(*) AS n
        FROM (SELECT session_id, SUM(num) AS t FROM k_events WHERE event='activity' AND created_at >= ?1 GROUP BY session_id HAVING t > 0)
        GROUP BY bucket`, since),
+    // Visit length = time the app was open and on screen, per app visit (visits under ~5 seconds count as 0).
+    q(`SELECT CASE WHEN d < 30000 THEN 'a' WHEN d < 120000 THEN 'b' WHEN d < 300000 THEN 'c' WHEN d < 900000 THEN 'd' WHEN d < 1800000 THEN 'e' ELSE 'f' END AS bucket, COUNT(*) AS n
+       FROM (SELECT session_id, COALESCE(SUM(CASE WHEN event='activity' THEN duration_ms END), 0) AS d FROM k_events WHERE page='app' AND created_at >= ?1 GROUP BY session_id)
+       GROUP BY bucket`, since),
+    q(`WITH v AS (SELECT session_id, COALESCE(SUM(CASE WHEN event='activity' THEN duration_ms END), 0) AS d FROM k_events WHERE page='app' AND created_at >= ?1 GROUP BY session_id)
+       SELECT d AS median_ms FROM v ORDER BY d LIMIT 1 OFFSET (SELECT COUNT(*) / 2 FROM v)`, since),
     q(`SELECT 'country' AS dim, COALESCE(country, 'unknown') AS key, COUNT(DISTINCT session_id) AS n FROM k_events WHERE event='page_view' AND created_at >= ?1 GROUP BY 2
        UNION ALL SELECT 'device', device, COUNT(DISTINCT session_id) FROM k_events WHERE event='page_view' AND created_at >= ?1 GROUP BY 2
        UNION ALL SELECT 'platform', platform, COUNT(DISTINCT session_id) FROM k_events WHERE event='page_view' AND created_at >= ?1 GROUP BY 2
@@ -121,8 +159,9 @@ async function stats(request, env) {
   ]);
   return json({
     days, tz, generated_at: Date.now(),
-    totals: totals.results[0], daily: daily.results, events: byEvent.results, features: features.results,
-    saved_patterns: saved.results, start_patterns: firstGroups.results, strokes_per_visit: strokes.results, audience: audience.results,
+    totals: totals.results[0], users: users.results[0] || {}, daily: daily.results, events: byEvent.results, features: features.results,
+    saved_patterns: saved.results, start_patterns: firstGroups.results, strokes_per_visit: strokes.results,
+    visit_lengths: lengths.results, median_visit_ms: median.results[0] ? median.results[0].median_ms : 0, audience: audience.results,
   });
 }
 

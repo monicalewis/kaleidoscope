@@ -7,15 +7,26 @@ First-party usage analytics, built like Hueprint's: the `kaleidoscope` Worker se
 
 ## Privacy
 
-Kaleidoscoping is made for kids, so tracking is deliberately light:
+Kaleidoscoping is made for kids, so tracking is kept light and anonymous:
 
-- No cookies and no persistent visitor ID. Each browser tab gets a random session ID, which resets after 30 idle minutes.
-- "Returning" is a yes/no flag in the browser ("has this browser visited before?"), not an identifier.
+- No cookies, accounts, names or emails.
+- **Browser ID:** a random ID kept in the browser's localStorage, so the stats can count users and returning users. It isn't tied to a person; the server stores only a hash of it. Clearing site data or using another browser makes a new one.
+- **Visit (session) ID:** random per browser tab, resets after 30 idle minutes.
 - No drawings, coordinates, IP addresses, full URLs or raw user agents are stored. Country comes from Cloudflare, device is mobile/desktop, platform is a broad category, and the referrer is a hostname only.
 - Events are deleted after 180 days by a daily cron.
 - Localhost never sends events. The "Don't count my visits from this browser" box on the stats page turns tracking off for that browser.
 
-Counts are browser telemetry, not proof of people: blockers reduce them and bots can inflate them.
+Counts are browser telemetry, not proof of people: one person on two devices counts as two users, blockers reduce counts, and bots can inflate them.
+
+## What the stats page shows
+
+- **Users** (distinct browser IDs), split into new and returning; **visits** and visits per user; users who came back on 2+ days.
+- **Visit length:** time the app was open and on screen, as a median, an average and a breakdown (under 30 s up to 30 min+). It is summed every minute while the app is open and when it's hidden or closed; visits under about 5 seconds count as 0.
+- **What app visits did:** opened the app, painted, opened a drawer, tried another pattern, saved.
+- **Features used,** with the share of visits and total uses, and average tool taps per visit.
+- Patterns, paints and sizes picked; patterns saved; zoom and save methods; strokes per visit; the About page; glitches and autosave restores; countries, devices, platforms and referrers.
+
+Events are sent in bundles (every few seconds, and when the page is hidden or closed), so a classroom sharing one internet address stays well under the request limit (600 requests a minute per address).
 
 ## Events
 
@@ -25,7 +36,7 @@ Every app event also records `grp`, the pattern in use at the time.
 |---|---|---|
 | page_view | | A load of the app (`page=app`) or About page (`page=about`) |
 | first_stroke | | The first stroke after a page load (the "painted" count) |
-| activity | `num` = strokes, `duration_ms` = visible time | Sent when the page is hidden or closed; sums since the last send |
+| activity | `num` = strokes, `duration_ms` = visible time | Sent every minute while the app is on screen and when it's hidden or closed; sums since the last send |
 | drawer_open | pattern, color, size | Opening a footer drawer |
 | pattern_change | pattern id (p1…p6m) | Picking a different pattern |
 | color_change | paint name | Picking a paint |
@@ -47,7 +58,7 @@ Every app event also records `grp`, the pattern in use at the time.
 1. Connect the `kaleidoscope` Worker to this repo: Workers & Pages → kaleidoscope → Settings → Build → Connect, pick `monicalewis/kaleidoscope`, branch `main`, no build command, deploy command `npx wrangler deploy`. Each push to `main` then deploys.
 2. Add the secret: kaleidoscope → Settings → Variables and Secrets → Add → type Secret, name `STATS_KEY`, value: any long passphrase. Use the same passphrase on the stats page.
 
-The database and table already exist. For schema changes, add a numbered file in `migrations/` and run `npx wrangler d1 migrations apply kaleidoscoping-analytics --remote`.
+The database and tables already exist (`migrations/0001` and `0002` are applied). For schema changes, add a numbered file in `migrations/` and run `npx wrangler d1 migrations apply kaleidoscoping-analytics --remote`.
 
 ## Ad-hoc questions
 

@@ -23,7 +23,7 @@
     {
       "name": "EVENT_LIMIT",
       "namespace_id": "82101",
-      "simple": { "limit": 240, "period": 60 }
+      "simple": { "limit": 600, "period": 60 }
     }
   ],
   // Daily cleanup: events older than 180 days are deleted.

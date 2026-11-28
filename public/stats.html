@@ -74,10 +74,12 @@ table.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: 
   <div id="out" hidden>
     <div class="tiles" id="tiles"></div>
     <section class="card" style="margin-top: 16px">
-      <h2>Visits per day</h2>
+      <h2>Users per day</h2>
       <div class="chart" id="daily"></div>
     </section>
     <div class="grid2" style="margin-top: 16px">
+      <section class="card"><h2>What app visits did</h2><div class="sub">Share of app visits reaching each step</div><ul class="bars" id="funnel"></ul></section>
+      <section class="card"><h2>Visit length</h2><div class="sub">App visits by time on screen</div><ul class="bars" id="lengths"></ul></section>
       <section class="card"><h2>Features used</h2><div class="sub">Share of app visits that used each feature, with total uses</div><ul class="bars" id="features"></ul></section>
       <section class="card"><h2>Strokes per painting visit</h2><div class="sub">Visits where someone painted, by how many strokes</div><ul class="bars" id="strokes"></ul></section>
       <section class="card"><h2>Patterns picked</h2><div class="sub">Times each pattern was chosen in the Pattern drawer</div><ul class="bars" id="patterns"></ul></section>
@@ -123,25 +125,31 @@ table.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: 
   function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : 'Unknown'; }
 
   // rows: [{label, n, note}] — bars scale to the largest n
-  function bars(id, rows) {
+  function bars(id, rows, scaleTo) {
     var el = $(id);
     if (!rows.length) { el.innerHTML = '<li class="empty">No data yet</li>'; return; }
-    var max = Math.max.apply(null, rows.map(function (r) { return r.n; })) || 1;
+    var max = scaleTo || Math.max.apply(null, rows.map(function (r) { return r.n; })) || 1;
     el.innerHTML = rows.map(function (r) {
       var w = Math.max(0, Math.min(100, 100 * r.n / max));
       return '<li><span class="lab" title="' + esc(r.label) + '">' + esc(r.label) + '</span><span class="trk"><span class="fill' + (r.n > 0 ? ' some' : '') + '" style="width:' + w.toFixed(1) + '%"></span></span>' +
         '<span class="val">' + (r.text != null ? r.text : fmt(r.n)) + (r.note ? '<small>' + esc(r.note) + '</small>' : '') + '</span></li>';
     }).join('');
   }
-  function tiles(t, ev) {
-    var appVisits = t.app_visits || 0, painters = t.painters || 0;
+  function dur(ms) {
+    if (!ms) return '0s';
+    var sec = Math.round(ms / 1000); if (sec < 60) return sec + 's';
+    var m = Math.floor(sec / 60), r = sec % 60; if (m < 60) return m + 'm' + (r ? ' ' + r + 's' : '');
+    return Math.floor(m / 60) + 'h ' + (m % 60) + 'm';
+  }
+  function tiles(d) {
+    var t = d.totals || {}, u = d.users || {}, appVisits = t.app_visits || 0, painters = t.painters || 0, users = u.users || 0;
     var list = [
-      ['Visits', fmt(t.visits), fmt(appVisits) + ' to the app, ' + fmt(t.about_visits) + ' to About'],
-      ['Painted', fmt(painters), pct(painters, appVisits) + ' of app visits'],
-      ['Saved a picture', fmt(t.savers), pct(t.savers, painters) + ' of painters, ' + fmt(t.saves) + ' saves'],
-      ['Strokes per painter', painters ? (t.strokes / painters).toFixed(0) : '–', fmt(t.strokes) + ' strokes in all'],
-      ['Minutes per painter', painters ? (t.painter_ms / painters / 60000).toFixed(1) : '–', 'time with the app open and visible'],
-      ['Returning visits', pct(t.returning_visits, t.visits), fmt(t.returning_visits) + ' from browsers seen before'],
+      ['Users', fmt(users), fmt(u.new_users) + ' new, ' + fmt(users - (u.new_users || 0)) + ' returning'],
+      ['Visits', fmt(t.visits), (users ? (u.visits_with_id / users).toFixed(1) : '–') + ' per user · ' + fmt(t.about_visits) + ' saw About'],
+      ['Typical visit', dur(d.median_visit_ms), 'median time on screen · average ' + dur(appVisits ? t.app_ms / appVisits : 0)],
+      ['Painted', fmt(painters), pct(painters, appVisits) + ' of app visits · ' + (painters ? (t.strokes / painters).toFixed(0) : '–') + ' strokes each'],
+      ['Saved a picture', fmt(t.savers), pct(t.savers, painters) + ' of painters · ' + fmt(t.saves) + (t.saves === 1 ? ' save' : ' saves')],
+      ['Came back', fmt(u.multi_day_users), pct(u.multi_day_users, users) + ' of users visited on 2+ days'],
     ];
     $('tiles').innerHTML = list.map(function (x) { return '<div class="tile"><span class="k">' + x[0] + '</span><span class="v">' + x[1] + '</span><span class="n">' + x[2] + '</span></div>'; }).join('');
   }
@@ -150,10 +158,10 @@ table.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: 
     var out = [], now = Date.now() + tz * 60000;
     for (var i = nDays - 1; i >= 0; i--) {
       var d = new Date(now - i * 86400000).toISOString().slice(0, 10);
-      out.push(map[d] || { day: d, visits: 0, painters: 0, saves: 0 });
+      out.push(map[d] || { day: d, visits: 0, users: 0, painters: 0, saves: 0 });
     }
     var W = 1000, H = 220, padL = 34, padB = 26, padT = 8, n = out.length;
-    var max = Math.max(4, Math.max.apply(null, out.map(function (r) { return r.visits; })));
+    var max = Math.max(4, Math.max.apply(null, out.map(function (r) { return r.users; })));
     var step = Math.pow(10, Math.floor(Math.log10(max))); var top = Math.ceil(max / step) * step; if (top / step > 5) step *= 2; top = Math.ceil(max / step) * step;
     var plotW = W - padL, plotH = H - padB - padT, bw = plotW / n, gap = Math.min(2, bw * 0.2);
     var svg = '';
@@ -163,7 +171,7 @@ table.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: 
         '<text x="' + (padL - 8) + '" y="' + (y + 4) + '" text-anchor="end" font-size="12" fill="var(--faint)">' + g + '</text>';
     }
     out.forEach(function (r, i) {
-      var h = plotH * r.visits / top, x = padL + i * bw + gap / 2, w = Math.max(1, bw - gap), y = padT + plotH - h;
+      var h = plotH * r.users / top, x = padL + i * bw + gap / 2, w = Math.max(1, bw - gap), y = padT + plotH - h;
       if (h > 0) {
         var rr = Math.min(4, w / 2, h);
         svg += '<path d="M' + x + ' ' + (padT + plotH) + 'V' + (y + rr) + 'Q' + x + ' ' + y + ' ' + (x + rr) + ' ' + y + 'H' + (x + w - rr) + 'Q' + (x + w) + ' ' + y + ' ' + (x + w) + ' ' + (y + rr) + 'V' + (padT + plotH) + 'Z" fill="var(--bar)"/>';
@@ -176,15 +184,15 @@ table.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: 
       svg += '<text x="' + (padL + i * bw + bw / 2) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="12" fill="var(--faint)">' + d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' }) + '</text>';
     });
     var el = $('daily');
-    el.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="Visits per day, last ' + n + ' days">' + svg + '</svg><div class="tip" id="tip"></div>' +
-      '<table class="sr"><caption>Visits per day</caption><tr><th>Day</th><th>Visits</th><th>Painted</th><th>Saves</th></tr>' +
-      out.map(function (r) { return '<tr><td>' + r.day + '</td><td>' + r.visits + '</td><td>' + r.painters + '</td><td>' + r.saves + '</td></tr>'; }).join('') + '</table>';
+    el.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="Users per day, last ' + n + ' days">' + svg + '</svg><div class="tip" id="tip"></div>' +
+      '<table class="sr"><caption>Users per day</caption><tr><th>Day</th><th>Users</th><th>Visits</th><th>Painted</th><th>Saves</th></tr>' +
+      out.map(function (r) { return '<tr><td>' + r.day + '</td><td>' + r.users + '</td><td>' + r.visits + '</td><td>' + r.painters + '</td><td>' + r.saves + '</td></tr>'; }).join('') + '</table>';
     var tip = $('tip');
     el.querySelector('svg').addEventListener('mousemove', function (e) {
       var t = e.target; if (!t.classList || !t.classList.contains('hit')) { tip.style.display = 'none'; return; }
       var r = out[Number(t.dataset.i)], box = el.getBoundingClientRect(), tb = t.getBoundingClientRect();
       var d = new Date(r.day + 'T12:00:00Z').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
-      tip.innerHTML = '<b>' + d + '</b><br>' + r.visits + ' visits · ' + r.painters + ' painted · ' + r.saves + ' saves';
+      tip.innerHTML = '<b>' + d + '</b><br>' + r.users + (r.users === 1 ? ' user · ' : ' users · ') + r.visits + ' visits · ' + r.painters + ' painted · ' + r.saves + ' saves';
       tip.style.left = (tb.left - box.left + tb.width / 2) + 'px'; tip.style.top = '8px'; tip.style.display = 'block';
     });
     el.querySelector('svg').addEventListener('mouseleave', function () { tip.style.display = 'none'; });
@@ -193,7 +201,7 @@ table.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: 
     $('gate').hidden = true; $('out').hidden = false;
     Array.prototype.forEach.call(document.querySelectorAll('.range button'), function (b) { b.setAttribute('aria-pressed', String(Number(b.dataset.days) === d.days)); });
     var t = d.totals || {}, appVisits = t.app_visits || 0;
-    tiles(t);
+    tiles(d);
     daily(d.daily || [], d.days, d.tz);
     var ev = {}; (d.events || []).forEach(function (r) { ev[r.event] = r; });
     var fv = function (event, value) { return (d.features || []).filter(function (r) { return r.event === event && (value === undefined || r.value === value); }); };
@@ -204,7 +212,15 @@ table.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: 
       ['Changed size', ev.size_change], ['Showed the tile', one('tile_toggle', 'on')], ['Zoomed', ev.zoom], ['Undo', ev.undo], ['Redo', ev.redo],
       ['Start over', ev.clear], ['Saved a picture', ev.save], ['Opened About', ev.about_link],
     ].map(function (x) { var r = x[1] || { n: 0, visits: 0 }; return { label: x[0], n: r.visits, text: pct(r.visits, appVisits), note: fmt(r.n) + '×' }; });
-    bars('features', feat);
+    bars('features', feat, appVisits);
+    $('features').insertAdjacentHTML('afterend', '<div class="sub">' + (appVisits ? (t.actions / appVisits).toFixed(1) : '0') + ' taps on tools per app visit, on average (not counting strokes)</div>');
+    bars('funnel', [
+      ['Opened the app', appVisits], ['Painted', t.painters], ['Opened a drawer', t.drawer_visits],
+      ['Tried another pattern', t.pattern_visits], ['Saved a picture', t.savers],
+    ].map(function (x) { return { label: x[0], n: x[1] || 0, text: pct(x[1] || 0, appVisits), note: fmt(x[1]) }; }), appVisits);
+    var lm = {}; (d.visit_lengths || []).forEach(function (r) { lm[r.bucket] = r.n; });
+    bars('lengths', [['a', 'Under 30 seconds'], ['b', '30 sec to 2 min'], ['c', '2 to 5 min'], ['d', '5 to 15 min'], ['e', '15 to 30 min'], ['f', '30 min or more']]
+      .map(function (x) { return { label: x[1], n: lm[x[0]] || 0 }; }));
     var order = ['1-5', '6-20', '21-50', '51-150', '151+'], sm = {};
     (d.strokes_per_visit || []).forEach(function (r) { sm[r.bucket] = r.n; });
     bars('strokes', order.map(function (b) { return { label: b + ' strokes', n: sm[b] || 0 }; }));
