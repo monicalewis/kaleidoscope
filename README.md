@@ -1,8 +1,10 @@
-# Symmetry Studio
+# PaintTurn
+
+**Your turn to paint.**
 
 Paint once, see it everywhere. Pick a color, a brush and one of the 17 symmetry patterns, then draw. Every stroke is copied, flipped and turned across the whole screen, like wallpaper or a kaleidoscope.
 
-Built for kids (roughly 6 to 10), and inspired by the PolyPaint exhibit at the National Museum of Mathematics (MoMath) in New York. "Symmetry Studio" is a working name.
+Built for kids (roughly 6 to 10), and inspired by the PolyPaint exhibit at the National Museum of Mathematics (MoMath) in New York.
 
 ## Features
 

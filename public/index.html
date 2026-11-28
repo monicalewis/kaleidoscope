@@ -6,13 +6,22 @@
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#101219" media="(prefers-color-scheme: dark)">
-<title>Symmetry Studio · paint with the 17 patterns</title>
-<meta name="description" content="Pick one of the 17 symmetry patterns and paint. Every stroke repeats across the screen like wallpaper.">
-<meta property="og:title" content="Symmetry Studio">
-<meta property="og:description" content="Pick one of the 17 symmetry patterns and paint. Every stroke repeats across the screen like wallpaper.">
+<title>PaintTurn · your turn to paint</title>
+<meta name="description" content="Paint a stroke and watch it turn into a pattern. A kids’ painting toy with all 17 symmetry patterns.">
+<meta property="og:title" content="PaintTurn: your turn to paint">
+<meta property="og:description" content="Paint a stroke and watch it turn into a pattern. A kids’ painting toy with all 17 symmetry patterns.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://pattern.gorarebit.com/">
+<meta property="og:image" content="https://pattern.gorarebit.com/social-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PaintTurn">
 <meta name="mobile-web-app-capable" content="yes">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23FFD23F'/%3E%3Cg fill='none' stroke='%2316181F' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M16 6v20M7.3 11l17.4 10M7.3 21l17.4-10'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
@@ -42,7 +51,10 @@ svg { flex-shrink: 0; }
 .top { display: flex; align-items: center; gap: 8px; min-height: 48px; }
 .btn { height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0; border-radius: 12px; border: 2px solid var(--border); background: var(--surface); }
 .btn:disabled { opacity: 0.45; cursor: default; }
-.brand { font-size: 20px; line-height: 24px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.brand { display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0; font-size: 22px; line-height: 26px; font-weight: 600; letter-spacing: -0.02em; white-space: nowrap; }
+.brand svg { width: 30px; height: 30px; }
+.brand .turn { color: #FF4D6D; }
+@media (prefers-color-scheme: dark) { .brand .turn { color: #FF8FA3; } }
 .spacer { flex: 1; }
 .stage { position: relative; flex: 1; min-height: 0; border-radius: 16px; overflow: hidden; background: var(--canvas); box-shadow: 0 0 0 1px var(--border); }
 #paint { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -90,7 +102,7 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
 
 <div class="app">
   <div class="top">
-    <div class="brand">Symmetry Studio</div>
+    <h1 class="brand"><svg aria-hidden="true" viewBox="0 0 200 200"><g transform="rotate(0 100 100)"><path d="M100 100 C 100 66, 128 42, 170 44 C 162 74, 136 98, 100 100 Z" fill="#FF4D6D" stroke="rgba(22,24,31,0.22)" stroke-width="1"/><circle cx="184" cy="62" r="7" fill="#FF4D6D"/></g><g transform="rotate(90 100 100)"><path d="M100 100 C 100 66, 128 42, 170 44 C 162 74, 136 98, 100 100 Z" fill="#FFD23F" stroke="rgba(22,24,31,0.22)" stroke-width="1"/><circle cx="184" cy="62" r="7" fill="#FFD23F"/></g><g transform="rotate(180 100 100)"><path d="M100 100 C 100 66, 128 42, 170 44 C 162 74, 136 98, 100 100 Z" fill="#2EC4B6" stroke="rgba(22,24,31,0.22)" stroke-width="1"/><circle cx="184" cy="62" r="7" fill="#2EC4B6"/></g><g transform="rotate(270 100 100)"><path d="M100 100 C 100 66, 128 42, 170 44 C 162 74, 136 98, 100 100 Z" fill="#3A86FF" stroke="rgba(22,24,31,0.22)" stroke-width="1"/><circle cx="184" cy="62" r="7" fill="#3A86FF"/></g><circle cx="100" cy="100" r="13" fill="#16181F"/><circle cx="100" cy="100" r="4.5" fill="#FFFFFF"/></svg><span>Paint<span class="turn">Turn</span></span></h1>
     <div class="spacer"></div>
     <button type="button" class="btn" id="undo" aria-label="Undo" disabled>
       <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
@@ -551,7 +563,7 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
   function save() {
     cvs.toBlob(function (blob) {
       if (!blob) return;
-      var name = 'my-' + groupById(st.group).kid.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-pattern.png';
+      var name = 'paintturn-' + groupById(st.group).kid.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.png';
       var touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
       var file = null;
       try { file = new File([blob], name, { type: 'image/png' }); } catch (err) {}
