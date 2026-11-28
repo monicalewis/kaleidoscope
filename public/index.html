@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101219" media="(prefers-color-scheme: dark)">
+<title>Symmetry Studio · paint with the 17 patterns</title>
+<meta name="description" content="Pick one of the 17 symmetry patterns and paint. Every stroke repeats across the screen like wallpaper.">
+<meta property="og:title" content="Symmetry Studio">
+<meta property="og:description" content="Pick one of the 17 symmetry patterns and paint. Every stroke repeats across the screen like wallpaper.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23FFD23F'/%3E%3Cg fill='none' stroke='%2316181F' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M16 6v20M7.3 11l17.4 10M7.3 21l17.4-10'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #FFFFFF; --surface: #F3F2EE; --surface2: #FFF3C4; --border: #E2E0D9;
+  --text: #16181F; --muted: #5C6170; --sel: #16181F;
+  --canvas: #FFFFFF; --thumb: #FFFFFF;
+  --swatch-edge: rgba(22,24,31,0.18); --shadow: 0 12px 32px rgba(22,24,31,0.16); --frame: #FFFFFF; --ink-edge: rgba(22,24,31,0.28);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101219; --surface: #1A1D27; --surface2: #252A38; --border: #2A2F3D;
+    --text: #F4F1EA; --muted: #A3A8B8; --sel: #FFD23F;
+    --canvas: #0B0D13; --thumb: #0B0D13;
+    --swatch-edge: rgba(255,255,255,0.22); --shadow: 0 12px 32px rgba(0,0,0,0.45); --frame: #3A3F4E; --ink-edge: rgba(255,255,255,0.3);
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: 'Fredoka', system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+body { overflow: hidden; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible { outline: 3px solid #3A86FF; outline-offset: 2px; }
+svg { flex-shrink: 0; }
+.app { position: relative; height: 100vh; height: 100dvh; display: flex; flex-direction: column; gap: 12px;
+  padding: calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)); }
+.top { display: flex; align-items: center; gap: 8px; min-height: 48px; }
+.btn { height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0; border-radius: 12px; border: 2px solid var(--border); background: var(--surface); }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.brand { font-size: 20px; line-height: 24px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.spacer { flex: 1; }
+.stage { position: relative; flex: 1; min-height: 0; border-radius: 16px; overflow: hidden; background: var(--canvas); box-shadow: 0 0 0 1px var(--border); }
+#paint { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; color: var(--muted); font-size: 20px; transition: opacity 0.4s; }
+.hint.gone { opacity: 0; }
+.hint small { display: block; margin-top: 4px; font-size: 14px; text-align: center; }
+.zoom { position: absolute; top: 10px; right: 10px; display: flex; flex-direction: column; border-radius: 14px; overflow: hidden; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 4px 12px rgba(0,0,0,0.12); }
+.zoom button { width: 44px; height: 44px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; }
+.zoom button + button { border-top: 1px solid var(--border); }
+.zoom button:disabled { opacity: 0.35; cursor: default; }
+.bar { display: flex; gap: 4px; width: 100%; max-width: 600px; height: 64px; margin: 0 auto; padding: 4px; border-radius: 22px; background: var(--surface); border: 1px solid var(--border); }
+.tool { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; border-radius: 18px; border: 2px solid transparent; background: transparent; font-size: 13px; line-height: 16px; font-weight: 600; }
+.tool[aria-expanded="true"] { background: var(--bg); border-color: var(--sel); }
+#mini { display: block; width: 30px; height: 30px; border-radius: 5px; background: var(--thumb); box-shadow: 0 0 0 2px var(--frame), 0 2px 5px rgba(0,0,0,0.22); transform: rotate(-5deg); }
+.ink { stroke: var(--ink-edge); }
+.drawer { position: absolute; left: calc(12px + env(safe-area-inset-left)); right: calc(12px + env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom) + 72px); margin: 0 auto; max-width: 520px; padding: 16px; border-radius: 20px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 12px; }
+.drawer[hidden] { display: none; }
+.drawer { gap: 10px; }
+#patternDrawer { max-width: 760px; padding: 16px 0; }
+#patternDrawer .drawerHead, #patternDrawer .strip { padding-left: 16px; padding-right: 16px; }
+.drawerHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.small { font-size: 13px; line-height: 18px; color: var(--muted); }
+.dtitle { font-size: 16px; line-height: 20px; font-weight: 600; }
+.colors { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; justify-items: center; }
+.sw { width: 50px; height: 50px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 14px; border: 2px solid transparent; background: transparent; }
+.sw[aria-pressed="true"] { background: var(--bg); border-color: var(--sel); }
+.sizes { display: flex; gap: 8px; }
+.size { flex: 1; min-width: 0; height: 84px; flex-direction: column; gap: 6px; border-radius: 14px; background: var(--bg); font-size: 14px; font-weight: 500; }
+.size[aria-pressed="true"] { background: var(--surface2); border-color: var(--sel); }
+.strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scroll-snap-type: x proximity; scrollbar-width: none; }
+.strip::-webkit-scrollbar { display: none; }
+@media (min-width: 700px) { .strip { flex-wrap: wrap; overflow: visible; } #patternDrawer .small { display: none; } }
+.pat { flex: 0 0 84px; height: 88px; display: flex; flex-direction: column; gap: 4px; padding: 4px; text-align: left; border-radius: 12px; border: 2px solid var(--border); background: var(--surface); scroll-snap-align: start; }
+.pat[aria-pressed="true"] { background: var(--surface2); border-color: var(--sel); }
+.pat canvas { display: block; width: 100%; height: 52px; border-radius: 8px; background: var(--thumb); }
+.pat .n { padding: 0 2px; font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+noscript { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; background: var(--bg); z-index: 20; }
+</style>
+</head>
+<body>
+<noscript>This painting toy needs JavaScript turned on.</noscript>
+
+<div class="app">
+  <div class="top">
+    <div class="brand">Symmetry Studio</div>
+    <div class="spacer"></div>
+    <button type="button" class="btn" id="undo" aria-label="Undo" disabled>
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+    </button>
+    <button type="button" class="btn" id="clear" aria-label="Start over">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+    </button>
+    <button type="button" class="btn" id="save" aria-label="Save picture">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
+    </button>
+  </div>
+
+  <div class="stage">
+    <canvas id="paint" aria-label="Painting canvas. Draw here and every stroke repeats in the chosen pattern."></canvas>
+    <div class="hint" id="hint"><span>Draw anywhere<small>Pinch or scroll to zoom</small></span></div>
+    <div class="zoom" role="group" aria-label="Zoom">
+      <button type="button" id="zoomIn" aria-label="Zoom in"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/><path d="M8 10.5h5"/><path d="M10.5 8v5"/></svg></button>
+      <button type="button" id="zoomOut" aria-label="Zoom out"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/><path d="M8 10.5h5"/></svg></button>
+    </div>
+  </div>
+
+  <div class="bar">
+    <button type="button" class="tool" id="patternBtn" aria-expanded="false" aria-controls="patternDrawer" aria-label="Pattern: Snowflake"><canvas id="mini" width="60" height="60" aria-hidden="true"></canvas>Pattern</button>
+    <button type="button" class="tool" id="colorBtn" aria-expanded="false" aria-controls="colorDrawer">
+      <svg aria-hidden="true" width="34" height="30" viewBox="0 0 34 30"><path class="pf ink" d="M17 3.2c2.6 0 3.4 2.4 5.6 2.9 2.4.5 5.2-.6 6.3 1.6 1 2-1.3 3.4-1.1 5.4.2 2.1 2.8 3.4 1.9 5.6-.9 2.2-3.7 1.6-5.4 3-1.6 1.4-1.6 4.2-3.8 4.8-2.2.6-3.4-1.8-5.6-1.9-2.2-.1-3.8 2.1-5.8 1.2-2-.9-1.4-3.6-2.7-5.2C5.1 19 2.2 18.6 2 16.3c-.2-2.3 2.6-3.1 3.1-5.2.5-2.1-1-4.4.6-5.9 1.6-1.5 4 .2 6.2-.4C13.9 4.2 14.6 3.2 17 3.2Z" stroke-width="0.8"/><circle class="pf ink" cx="30.6" cy="25.4" r="1.7" stroke-width="0.6"/><circle class="pf ink" cx="3.6" cy="5.6" r="1.2" stroke-width="0.6"/><ellipse cx="12.5" cy="10.5" rx="3.2" ry="1.8" transform="rotate(-25 12.5 10.5)" fill="#FFFFFF" fill-opacity="0.5"/></svg>
+      Color
+    </button>
+    <button type="button" class="tool" id="brushBtn" aria-expanded="false" aria-controls="brushDrawer">
+      <svg aria-hidden="true" width="30" height="30" viewBox="0 0 32 32"><path id="brushTrail" d="M2.6 29.6c3.2-1.8 6.6-1.9 10-.2" fill="none" stroke-linecap="round"/><path d="M28.6 3.4 19.2 12.8" fill="none" stroke="#B9875A" stroke-width="3.6" stroke-linecap="round"/><path d="M19.6 12.4 16.2 15.8" fill="none" stroke="#9CA3AF" stroke-width="6"/><path id="brushTip" class="ink" d="M16.4 14.6c-2.4-1-5.2.3-6.5 2.6-1.6 2.9-2.1 6.3-5.6 10 4.4-.5 8.9-1.6 11.3-4.7 1.8-2.3 2.1-5.3.8-7.9Z" stroke-width="0.8"/></svg>
+      Brush
+    </button>
+  </div>
+
+  <div class="drawer" id="patternDrawer" role="dialog" aria-label="Patterns" hidden>
+    <div class="drawerHead"><div class="dtitle">Patterns</div><div class="small">Swipe for all 17</div></div>
+    <div class="strip" id="patterns"></div>
+  </div>
+  <div class="drawer" id="colorDrawer" role="dialog" aria-label="Paints" hidden>
+    <div class="dtitle">Paints</div>
+    <div class="colors" id="colors"></div>
+  </div>
+  <div class="drawer" id="brushDrawer" role="dialog" aria-label="Brushes" hidden>
+    <div class="dtitle">Brushes</div>
+    <div class="sizes" id="sizes"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- The 17 wallpaper groups ---------- */
+  var R3 = Math.sqrt(3);
+  var I = [1, 0, 0, 1], MX = [-1, 0, 0, 1], MY = [1, 0, 0, -1], R2 = [-1, 0, 0, -1];
+  function rot(deg) { var t = deg * Math.PI / 180, c = Math.cos(t), s = Math.sin(t); return [c, -s, s, c]; }
+  function mir(deg) { var t = deg * Math.PI / 90, c = Math.cos(t), s = Math.sin(t); return [c, s, s, -c]; }
+  function op(m, fx, fy) { return { m: m, t: [fx || 0, fy || 0] }; }
+  function rots(n) { var out = []; for (var k = 0; k < n; k++) out.push(op(rot(360 * k / n))); return out; }
+  function mirs(list, fx, fy) { return list.map(function (d) { return op(mir(d), fx, fy); }); }
+  function centred(ops) { return ops.concat(ops.map(function (o) { return op(o.m, o.t[0] + 0.5, o.t[1] + 0.5); })); }
+
+  // Lattices in tile units (1 = one tile size).
+  var LATTICES = {
+    oblique: [[1, 0], [0.34, 0.92]],
+    rect: [[1, 0], [0, 0.74]],
+    centred: [[1, 0], [0, 1.3]],
+    square: [[1, 0], [0, 1]],
+    hex: [[1.15, 0], [0.575, 1.15 * R3 / 2]]
+  };
+
+  var GROUPS = [
+    { id: 'p1', kid: 'Slide', lat: 'oblique', ops: [op(I)] },
+    { id: 'p2', kid: 'Half-turn', lat: 'oblique', ops: [op(I), op(R2)] },
+    { id: 'pm', kid: 'Mirror', lat: 'rect', ops: [op(I), op(MX)] },
+    { id: 'pg', kid: 'Footprints', lat: 'rect', ops: [op(I), op(MX, 0, 0.5)] },
+    { id: 'cm', kid: 'Shift mirror', lat: 'centred', ops: centred([op(I), op(MX)]) },
+    { id: 'pmm', kid: 'Two mirrors', lat: 'rect', ops: [op(I), op(MX), op(MY), op(R2)] },
+    { id: 'pmg', kid: 'Mirror steps', lat: 'rect', ops: [op(I), op(R2), op(MX, 0.5, 0), op(MY, 0.5, 0)] },
+    { id: 'pgg', kid: 'Two steps', lat: 'rect', ops: [op(I), op(R2), op(MX, 0.5, 0.5), op(MY, 0.5, 0.5)] },
+    { id: 'cmm', kid: 'Diamond', lat: 'centred', ops: centred([op(I), op(R2), op(MX), op(MY)]) },
+    { id: 'p4', kid: 'Pinwheel', lat: 'square', ops: rots(4) },
+    { id: 'p4m', kid: 'Quilt', lat: 'square', ops: rots(4).concat(mirs([0, 45, 90, 135])) },
+    { id: 'p4g', kid: 'Weave', lat: 'square', ops: rots(4).concat(mirs([0, 45, 90, 135], 0.5, 0.5)) },
+    { id: 'p3', kid: 'Triple spin', lat: 'hex', ops: rots(3) },
+    { id: 'p3m1', kid: 'Kaleidoscope', lat: 'hex', ops: rots(3).concat(mirs([30, 90, 150])) },
+    { id: 'p31m', kid: 'Trefoil', lat: 'hex', ops: rots(3).concat(mirs([0, 60, 120])) },
+    { id: 'p6', kid: 'Six spin', lat: 'hex', ops: rots(6) },
+    { id: 'p6m', kid: 'Snowflake', lat: 'hex', ops: rots(6).concat(mirs([0, 30, 60, 90, 120, 150])) }
+  ];
+
+  var PAINTS = [
+    { hex: '#FF4D6D', name: 'Red' }, { hex: '#FF8A3D', name: 'Orange' }, { hex: '#FFD23F', name: 'Yellow' },
+    { hex: '#8BE04E', name: 'Green' }, { hex: '#2EC4B6', name: 'Teal' }, { hex: '#3A86FF', name: 'Blue' },
+    { hex: '#8B5CF6', name: 'Purple' }, { hex: '#F15BB5', name: 'Pink' }, { hex: '#7B4B2A', name: 'Brown' },
+    { hex: '#9CA3AF', name: 'Gray' }, { hex: '#FFFFFF', name: 'White' }, { hex: '#0B0D13', name: 'Black' }
+  ];
+  var SIZES = [
+    { id: 's', px: 2.5, sw: 2.5, ico: 1.6, name: 'Thin' },
+    { id: 'm', px: 8, sw: 6, ico: 3, name: 'Medium' },
+    { id: 'l', px: 20, sw: 12, ico: 5, name: 'Thick' }
+  ];
+  var BLOB_TURNS = [0, 140, 35, 250, 75, 190, 300, 20, 115, 220, 330, 60];
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  // Sample motif for the pattern buttons, in tile units.
+  var MOTIF = [
+    { color: '#3A86FF', size: 0.1, pts: [[0.10, 0.08], [0.22, 0.05], [0.31, 0.12], [0.30, 0.24], [0.21, 0.28]] },
+    { color: '#FF4D6D', size: 0.13, pts: [[0.09, 0.27]] }
+  ];
+
+  /* ---------- Engine: copy strokes into one tile, repeat the tile ---------- */
+  // L = tile size in CSS px. Stroke points and widths are stored in tile units and scaled by L.
+  function Engine(group, L, dpr) {
+    var B = LATTICES[group.lat];
+    this.L = L;
+    this.p = B[0][0] * L; this.q = B[0][1] * L; this.r = B[1][0] * L; this.s = B[1][1] * L;
+    this.det = this.p * this.s - this.r * this.q;
+    var l1 = Math.hypot(this.p, this.q), l2 = Math.hypot(this.r, this.s);
+    this.hmin = Math.abs(this.det) / Math.max(l1, l2);
+    this.S = Math.min(2048, Math.ceil(Math.max(l1, l2) * dpr * 1.2));
+    var self = this;
+    this.ops = group.ops.map(function (o) {
+      return { m: o.m, tx: o.t[0] * self.p + o.t[1] * self.r, ty: o.t[0] * self.q + o.t[1] * self.s };
+    });
+    this.tile = document.createElement('canvas');
+    this.tile.width = this.S; this.tile.height = this.S;
+    this.ctx = this.tile.getContext('2d');
+  }
+  // Draw segments of a stroke from index `from` (0 = whole stroke, including its starting dot).
+  Engine.prototype.draw = function (color, size, pts, from) {
+    var ctx = this.ctx, S = this.S, p = this.p, q = this.q, r = this.r, s = this.s, det = this.det, hmin = this.hmin, L = this.L;
+    ctx.setTransform(S * s / det, -S * q / det, -S * r / det, S * p / det, 0, 0);
+    ctx.strokeStyle = color; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    var first = Math.max(1, from);
+    function wOf(P) { return (P.length > 2 ? P[2] : size) * L; }
+    for (var n = 0; n < this.ops.length; n++) {
+      var o = this.ops[n], M = o.m, curW = -1;
+      var seg = function (A, Bp, dot, wd) {
+        if (Math.abs(wd - curW) > 0.2) {
+          if (curW > 0) ctx.stroke();
+          ctx.beginPath(); ctx.lineWidth = wd; curW = wd;
+        }
+        var mg = (wd / 2 + 2) / hmin;
+        var Ax = A[0] * L, Ay = A[1] * L, Bx = Bp[0] * L, By = Bp[1] * L;
+        var ax = M[0] * Ax + M[1] * Ay + o.tx, ay = M[2] * Ax + M[3] * Ay + o.ty;
+        var bx = M[0] * Bx + M[1] * By + o.tx, by = M[2] * Bx + M[3] * By + o.ty;
+        var u = (s * ax - r * ay) / det, v = (-q * ax + p * ay) / det;
+        var fu = Math.floor(u), fv = Math.floor(v);
+        var dx = fu * p + fv * r, dy = fu * q + fv * s;
+        ax -= dx; ay -= dy; bx -= dx; by -= dy;
+        var ua = u - fu, va = v - fv;
+        var ub = (s * bx - r * by) / det, vb = (-q * bx + p * by) / det;
+        var u0 = Math.min(ua, ub) - mg, u1 = Math.max(ua, ub) + mg;
+        var v0 = Math.min(va, vb) - mg, v1 = Math.max(va, vb) + mg;
+        for (var i = -1; i <= 1; i++) {
+          if (u0 + i >= 1 || u1 + i <= 0) continue;
+          for (var j = -1; j <= 1; j++) {
+            if (v0 + j >= 1 || v1 + j <= 0) continue;
+            var ox = i * p + j * r, oy = i * q + j * s;
+            ctx.moveTo(ax + ox, ay + oy);
+            ctx.lineTo(bx + ox + (dot ? 0.01 : 0), by + oy);
+          }
+        }
+      };
+      if (from === 0) seg(pts[0], pts[0], true, wOf(pts[0]));
+      for (var k = first; k < pts.length; k++) seg(pts[k - 1], pts[k], false, (wOf(pts[k - 1]) + wOf(pts[k])) / 2);
+      if (curW > 0) ctx.stroke();
+    }
+  };
+  // sc scales the finished tile, for a quick preview while zooming.
+  Engine.prototype.fill = function (c, w, h, ox, oy, sc) {
+    sc = sc || 1;
+    var pat = c.createPattern(this.tile, 'repeat'), S = this.S;
+    if (pat && pat.setTransform) pat.setTransform(new DOMMatrix([this.p * sc / S, this.q * sc / S, this.r * sc / S, this.s * sc / S, ox, oy]));
+    c.fillStyle = pat;
+    c.fillRect(0, 0, w, h);
+  };
+
+  /* ---------- State ---------- */
+  var st = { group: 'p6m', color: PAINTS[0].hex, size: 'm', strokes: [], history: [], active: {}, W: 0, H: 0, dpr: 1, L: 0, engine: null, raf: 0, zoom: 1, panX: 0, panY: 0, touches: {}, pinch: null, zoomTimer: 0 };
+  var $ = function (id) { return document.getElementById(id); };
+  var cvs = $('paint'), ctx = cvs.getContext('2d');
+  var darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  function isDark() { return !!(darkQuery && darkQuery.matches); }
+  function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+  function groupById(id) { for (var i = 0; i < GROUPS.length; i++) if (GROUPS[i].id === id) return GROUPS[i]; return GROUPS[GROUPS.length - 1]; }
+  function sizeById(id) { for (var i = 0; i < SIZES.length; i++) if (SIZES[i].id === id) return SIZES[i]; return SIZES[1]; }
+  function tileFor(W, H) { return Math.round(Math.min(280, Math.max(150, Math.min(W, H) * 0.46))); }
+  // Zoom limits for the tile size, in CSS px.
+  function minL() { return 60; }
+  function maxL() { return Math.max(320, Math.min(st.W, st.H) * 2); }
+  function clampL(L) { return Math.min(Math.max(L, minL()), maxL()); }
+  // The pattern's origin on the canvas (center plus any pan from zooming around a point).
+  function originX() { return st.W / 2 + st.panX; }
+  function originY() { return st.H / 2 + st.panY; }
+
+  function rebuild() {
+    if (!st.W) return;
+    clearTimeout(st.zoomTimer);
+    st.engine = new Engine(groupById(st.group), st.L, st.dpr);
+    for (var i = 0; i < st.strokes.length; i++) { var k = st.strokes[i]; st.engine.draw(k.color, k.size, k.pts, 0); }
+    paint();
+  }
+  function paint() {
+    ctx.setTransform(st.dpr, 0, 0, st.dpr, 0, 0);
+    ctx.fillStyle = cssVar('--canvas') || '#FFFFFF';
+    ctx.fillRect(0, 0, st.W, st.H);
+    if (st.engine) st.engine.fill(ctx, st.W, st.H, originX(), originY(), st.L / st.engine.L);
+    updateZoomButtons();
+  }
+  function schedule() {
+    if (st.raf) return;
+    st.raf = requestAnimationFrame(function () { st.raf = 0; paint(); });
+  }
+  function resize() {
+    var rc = cvs.getBoundingClientRect();
+    var dpr = Math.min(3, window.devicePixelRatio || 1);
+    var W = Math.max(1, Math.round(rc.width)), H = Math.max(1, Math.round(rc.height));
+    if (W === st.W && H === st.H && dpr === st.dpr && st.engine) return;
+    var dprChanged = dpr !== st.dpr;
+    st.W = W; st.H = H; st.dpr = dpr;
+    cvs.width = Math.round(W * dpr); cvs.height = Math.round(H * dpr);
+    var L = clampL(tileFor(W, H) * st.zoom);
+    if (!st.engine || dprChanged || Math.abs(L - st.engine.L) / st.engine.L > 0.12) { st.L = L; rebuild(); } else { st.L = st.engine.L; paint(); }
+  }
+
+  /* ---------- Zoom ---------- */
+  // Set the tile size to newL while keeping canvas point (cx, cy) on the same spot of the pattern.
+  function zoomAt(cx, cy, newL, preview) {
+    newL = clampL(newL);
+    var u = (cx - originX()) / st.L, v = (cy - originY()) / st.L;
+    st.L = newL;
+    st.panX = cx - u * newL - st.W / 2; st.panY = cy - v * newL - st.H / 2;
+    st.zoom = newL / tileFor(st.W, st.H);
+    if (preview) { schedule(); clearTimeout(st.zoomTimer); st.zoomTimer = setTimeout(rebuild, 180); }
+    else rebuild();
+  }
+  function updateZoomButtons() {
+    $('zoomIn').disabled = st.L >= maxL() - 0.5;
+    $('zoomOut').disabled = st.L <= minL() + 0.5;
+  }
+  $('zoomIn').addEventListener('click', function () { zoomAt(st.W / 2, st.H / 2, st.L * 1.4, false); });
+  $('zoomOut').addEventListener('click', function () { zoomAt(st.W / 2, st.H / 2, st.L / 1.4, false); });
+  cvs.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    var c = canvasXY(e);
+    zoomAt(c[0], c[1], st.L * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), true);
+  }, { passive: false });
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(cvs);
+  window.addEventListener('resize', resize);
+
+  /* ---------- Painting ---------- */
+  function canvasXY(e) {
+    var rc = cvs.getBoundingClientRect();
+    return [(e.clientX - rc.left) * st.W / rc.width, (e.clientY - rc.top) * st.H / rc.height];
+  }
+  function local(e) { var c = canvasXY(e); return [c[0] - originX(), c[1] - originY()]; }
+  function touchPair() {
+    var ids = Object.keys(st.touches);
+    return ids.length >= 2 ? [st.touches[ids[0]], st.touches[ids[1]]] : null;
+  }
+  // Two fingers down: drop a stroke the first finger only just started, then pinch-zoom.
+  function startPinch(pair, now) {
+    var dropped = false;
+    Object.keys(st.active).forEach(function (id) {
+      var k = st.active[id];
+      if (now - k.t0 < 350 && k.pts.length < 16 && st.strokes[st.strokes.length - 1] === k) {
+        st.strokes.pop();
+        for (var i = st.history.length - 1; i >= 0; i--) if (st.history[i].type === 'stroke') { st.history.splice(i, 1); break; }
+        dropped = true;
+      }
+    });
+    st.active = {};
+    if (dropped) { rebuild(); updateUndo(); setHint(st.strokes.length === 0); }
+    var a = pair[0], b = pair[1];
+    st.pinch = { d0: Math.max(10, Math.hypot(a[0] - b[0], a[1] - b[1])), mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2, L0: st.L, ox0: originX(), oy0: originY() };
+  }
+  function movePinch(pair) {
+    var a = pair[0], b = pair[1], P = st.pinch;
+    var newL = clampL(P.L0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / P.d0);
+    var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+    var u = (P.mx - P.ox0) / P.L0, v = (P.my - P.oy0) / P.L0;
+    st.L = newL;
+    st.panX = mx - u * newL - st.W / 2; st.panY = my - v * newL - st.H / 2;
+    schedule();
+  }
+  // Pen pressure when there is a stylus; otherwise speed (slow = thicker, fast = thinner).
+  function widthFor(ev, base, speed) {
+    if (ev.pointerType === 'pen' && ev.pressure > 0) return base * (0.25 + 1.5 * ev.pressure);
+    if (speed == null) return base;
+    return base * Math.min(1.4, Math.max(0.4, 1.4 - 0.5 * speed));
+  }
+  cvs.addEventListener('pointerdown', function (e) {
+    if (!st.engine || (typeof e.button === 'number' && e.button > 0)) return;
+    e.preventDefault();
+    closeDrawers();
+    try { cvs.setPointerCapture(e.pointerId); } catch (err) {}
+    if (e.pointerType === 'touch') {
+      st.touches[e.pointerId] = canvasXY(e);
+      var pair = touchPair();
+      if (pair) { startPinch(pair, e.timeStamp); return; }
+    }
+    if (st.pinch) return;
+    if (st.engine.L !== st.L) rebuild();
+    var L = st.L, base = sizeById(st.size).px, p0 = local(e), w0 = widthFor(e, base, null);
+    var k = { color: st.color, size: base / L, base: base, pts: [[p0[0] / L, p0[1] / L, w0 / L]], t: e.timeStamp, t0: e.timeStamp };
+    st.strokes.push(k); st.history.push({ type: 'stroke' }); st.active[e.pointerId] = k;
+    st.engine.draw(k.color, k.size, k.pts, 0);
+    schedule(); setHint(false); updateUndo();
+  });
+  cvs.addEventListener('pointermove', function (e) {
+    if (st.touches[e.pointerId]) st.touches[e.pointerId] = canvasXY(e);
+    if (st.pinch) { var pair = touchPair(); if (pair) movePinch(pair); return; }
+    var k = st.active[e.pointerId];
+    if (!k || !st.engine) return;
+    var L = st.L;
+    var evs = e.getCoalescedEvents ? e.getCoalescedEvents() : null;
+    if (!evs || !evs.length) evs = [e];
+    var startIdx = k.pts.length;
+    for (var x = 0; x < evs.length; x++) {
+      var ev = evs[x], pt = local(ev), lastU = k.pts[k.pts.length - 1];
+      var last = [lastU[0] * L, lastU[1] * L], lastW = lastU[2] * L;
+      var d = Math.hypot(pt[0] - last[0], pt[1] - last[1]);
+      if (d < 1.5) continue;
+      var dt = Math.max(1, (ev.timeStamp || 0) - (k.t || 0));
+      var target = widthFor(ev, k.base, d / dt);
+      var ease = ev.pointerType === 'pen' ? 0.5 : 0.25;
+      var w = lastW + (target - lastW) * ease;
+      k.t = ev.timeStamp || k.t;
+      var n = Math.max(1, Math.ceil(d / 18));
+      for (var i = 1; i <= n; i++) {
+        var f = i / n;
+        k.pts.push([(last[0] + (pt[0] - last[0]) * f) / L, (last[1] + (pt[1] - last[1]) * f) / L, (lastW + (w - lastW) * f) / L]);
+      }
+    }
+    if (k.pts.length > startIdx) { st.engine.draw(k.color, k.size, k.pts, startIdx); schedule(); }
+  });
+  function endStroke(e) {
+    if (st.active[e.pointerId]) delete st.active[e.pointerId];
+    if (st.touches[e.pointerId]) {
+      delete st.touches[e.pointerId];
+      if (st.pinch && !touchPair()) { st.pinch = null; st.zoom = st.L / tileFor(st.W, st.H); rebuild(); }
+    }
+  }
+  cvs.addEventListener('pointerup', endStroke);
+  cvs.addEventListener('pointercancel', endStroke);
+  cvs.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  /* ---------- Undo, start over, save ---------- */
+  function updateUndo() { $('undo').disabled = st.history.length === 0; }
+  function setHint(show) { $('hint').classList.toggle('gone', !show); }
+  function undo() {
+    var h = st.history.pop();
+    if (!h) return;
+    if (h.type === 'stroke') st.strokes.pop();
+    else if (h.type === 'clear') st.strokes = h.strokes;
+    st.active = {};
+    rebuild(); updateUndo(); setHint(st.strokes.length === 0);
+  }
+  function clearAll() {
+    if (!st.strokes.length) return;
+    st.history.push({ type: 'clear', strokes: st.strokes });
+    st.strokes = []; st.active = {};
+    rebuild(); updateUndo(); setHint(true);
+  }
+  function save() {
+    cvs.toBlob(function (blob) {
+      if (!blob) return;
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'my-' + groupById(st.group).kid.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-pattern.png';
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    }, 'image/png');
+  }
+  $('undo').addEventListener('click', undo);
+  $('clear').addEventListener('click', clearAll);
+  $('save').addEventListener('click', save);
+
+  /* ---------- Drawers ---------- */
+  function setDrawer(name) {
+    var pattern = name === 'pattern', color = name === 'color', brush = name === 'brush';
+    $('patternDrawer').hidden = !pattern; $('patternBtn').setAttribute('aria-expanded', String(pattern));
+    $('colorDrawer').hidden = !color; $('colorBtn').setAttribute('aria-expanded', String(color));
+    $('brushDrawer').hidden = !brush; $('brushBtn').setAttribute('aria-expanded', String(brush));
+    if (pattern) {
+      var strip = $('patterns'), sel = strip.querySelector('[aria-pressed="true"]');
+      if (sel && strip.scrollWidth > strip.clientWidth) strip.scrollLeft = Math.max(0, sel.offsetLeft - strip.offsetLeft - (strip.clientWidth - sel.offsetWidth) / 2);
+    }
+  }
+  function closeDrawers() { setDrawer(null); }
+  $('patternBtn').addEventListener('click', function () { setDrawer($('patternDrawer').hidden ? 'pattern' : null); });
+  $('colorBtn').addEventListener('click', function () { setDrawer($('colorDrawer').hidden ? 'color' : null); });
+  $('brushBtn').addEventListener('click', function () { setDrawer($('brushDrawer').hidden ? 'brush' : null); });
+
+  function dotColor() {
+    if (isDark() && st.color === '#0B0D13') return '#F4F1EA';
+    if (!isDark() && st.color === '#FFFFFF') return '#C9C6BD';
+    return st.color;
+  }
+  function refreshTools() {
+    var dc = dotColor(), sz = sizeById(st.size);
+    Array.prototype.forEach.call(document.querySelectorAll('#colorBtn .pf'), function (el) { el.setAttribute('fill', st.color); });
+    $('brushTip').setAttribute('fill', dc);
+    $('brushTrail').setAttribute('stroke', dc); $('brushTrail').setAttribute('stroke-width', sz.ico);
+    Array.prototype.forEach.call(document.querySelectorAll('.sw'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.hex === st.color)); });
+    Array.prototype.forEach.call(document.querySelectorAll('.size'), function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.id === st.size));
+      b.querySelector('path').setAttribute('stroke', dc);
+    });
+  }
+  PAINTS.forEach(function (c, idx) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'sw'; b.dataset.hex = c.hex;
+    b.setAttribute('aria-label', c.name);
+    b.innerHTML = '<svg aria-hidden="true" width="42" height="37" viewBox="0 0 34 30" style="transform: rotate(' + BLOB_TURNS[idx % BLOB_TURNS.length] + 'deg)">' +
+      '<path class="ink" d="M17 3.2c2.6 0 3.4 2.4 5.6 2.9 2.4.5 5.2-.6 6.3 1.6 1 2-1.3 3.4-1.1 5.4.2 2.1 2.8 3.4 1.9 5.6-.9 2.2-3.7 1.6-5.4 3-1.6 1.4-1.6 4.2-3.8 4.8-2.2.6-3.4-1.8-5.6-1.9-2.2-.1-3.8 2.1-5.8 1.2-2-.9-1.4-3.6-2.7-5.2C5.1 19 2.2 18.6 2 16.3c-.2-2.3 2.6-3.1 3.1-5.2.5-2.1-1-4.4.6-5.9 1.6-1.5 4 .2 6.2-.4C13.9 4.2 14.6 3.2 17 3.2Z" fill="' + c.hex + '" stroke-width="0.8"/>' +
+      '<ellipse cx="12.5" cy="10.5" rx="3.2" ry="1.8" transform="rotate(-25 12.5 10.5)" fill="#FFFFFF" fill-opacity="0.5"/></svg>';
+    b.addEventListener('click', function () { st.color = c.hex; refreshTools(); closeDrawers(); });
+    $('colors').appendChild(b);
+  });
+  SIZES.forEach(function (s) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn size'; b.dataset.id = s.id;
+    b.innerHTML = '<svg aria-hidden="true" width="76" height="34" viewBox="0 0 76 34"><path d="M8 24c7-13 15-15 22-6s15 8 21-3 11-7 17-1" fill="none" stroke-width="' + s.sw + '" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    b.appendChild(document.createTextNode(s.name));
+    b.addEventListener('click', function () { st.size = s.id; refreshTools(); closeDrawers(); });
+    $('sizes').appendChild(b);
+  });
+
+  /* ---------- Pattern drawer ---------- */
+  var thumbs = [];
+  function drawThumb(el, g, tw, th, L) {
+    tw = tw || 72; th = th || 52; L = L || 26;
+    var e = new Engine(g, L, 2);
+    MOTIF.forEach(function (m) { e.draw(m.color, m.size, m.pts, 0); });
+    var c = el.getContext('2d');
+    c.setTransform(el.width / tw, 0, 0, el.height / th, 0, 0);
+    c.fillStyle = cssVar('--thumb') || '#FFFFFF'; c.fillRect(0, 0, tw, th);
+    e.fill(c, tw, th, tw / 2, th / 2);
+  }
+  function drawMini() { drawThumb($('mini'), groupById(st.group), 30, 30, 16); }
+  function drawThumbs() { thumbs.forEach(function (t) { drawThumb(t.el, t.g); }); drawMini(); }
+  GROUPS.forEach(function (g) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'pat'; b.dataset.id = g.id;
+    b.setAttribute('aria-label', g.kid + ' pattern, ' + g.id);
+    var c = document.createElement('canvas'); c.width = 144; c.height = 104; c.setAttribute('aria-hidden', 'true');
+    var n = document.createElement('span'); n.className = 'n'; n.textContent = g.kid;
+    b.appendChild(c); b.appendChild(n);
+    b.addEventListener('click', function () { pickGroup(g.id); });
+    $('patterns').appendChild(b);
+    thumbs.push({ el: c, g: g });
+  });
+  function refreshPattern() {
+    var g = groupById(st.group);
+    $('patternBtn').setAttribute('aria-label', 'Pattern: ' + g.kid);
+    Array.prototype.forEach.call(document.querySelectorAll('.pat'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.id === st.group)); });
+    drawMini();
+  }
+  function pickGroup(id) {
+    st.group = id; refreshPattern();
+    try { localStorage.setItem('symmetry-studio-group', id); } catch (err) {}
+    rebuild(); closeDrawers();
+  }
+
+  /* ---------- Keyboard and theme ---------- */
+  document.addEventListener('keydown', function (e) {
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); undo(); }
+    else if (e.key === 'Escape') closeDrawers();
+  });
+  if (darkQuery) {
+    var onTheme = function () { paint(); drawThumbs(); refreshTools(); };
+    if (darkQuery.addEventListener) darkQuery.addEventListener('change', onTheme);
+    else if (darkQuery.addListener) darkQuery.addListener(onTheme);
+  }
+
+  /* ---------- Start ---------- */
+  try { var saved = localStorage.getItem('symmetry-studio-group'); if (saved && groupById(saved).id === saved) st.group = saved; } catch (err) {}
+  refreshPattern(); refreshTools(); drawThumbs(); updateUndo(); resize();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(resize);
+})();
+</script>
+</body>
+</html>
