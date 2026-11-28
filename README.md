@@ -1,6 +1,6 @@
 # PaintTurn
 
-**Your turn to paint.**
+![PaintTurn](public/social-card.png)
 
 Paint once, see it everywhere. Pick a color, a brush and one of the 17 symmetry patterns, then draw. Every stroke is copied, flipped and turned across the whole screen, like wallpaper or a kaleidoscope.
 

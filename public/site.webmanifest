@@ -1,7 +1,7 @@
 {
   "name": "PaintTurn",
   "short_name": "PaintTurn",
-  "description": "Your turn to paint. A kids' painting toy with all 17 symmetry patterns.",
+  "description": "Paint a stroke and watch it turn into a pattern. A kids' painting toy with all 17 symmetry patterns.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#FFFFFF",
