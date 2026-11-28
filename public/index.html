@@ -337,7 +337,7 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
   };
 
   /* ---------- State ---------- */
-  var st = { group: 'p6m', color: PAINTS[0].hex, size: 'm', strokes: [], history: [], active: {}, W: 0, H: 0, dpr: 1, L: 0, engine: null, raf: 0, zoom: 1, panX: 0, panY: 0, touches: {}, pinch: null, zoomTimer: 0, showTile: false, toastTimer: 0 };
+  var st = { group: 'p4', color: PAINTS[0].hex, size: 'm', strokes: [], history: [], active: {}, W: 0, H: 0, dpr: 1, L: 0, engine: null, raf: 0, zoom: 1, panX: 0, panY: 0, touches: {}, pinch: null, zoomTimer: 0, showTile: false, toastTimer: 0 };
   var $ = function (id) { return document.getElementById(id); };
   var cvs = $('paint'), ctx = cvs.getContext('2d');
   var darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
@@ -539,14 +539,29 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
     st.strokes = []; st.active = {};
     rebuild(); updateUndo(); setHint(true);
   }
+  // Phones and tablets get the share sheet, whose "Save Image" puts the picture in Photos.
+  // Computers (or anything without file sharing) get a normal PNG download.
+  function downloadBlob(blob, name) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
   function save() {
     cvs.toBlob(function (blob) {
       if (!blob) return;
-      var a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'my-' + groupById(st.group).kid.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-pattern.png';
-      document.body.appendChild(a); a.click();
-      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+      var name = 'my-' + groupById(st.group).kid.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-pattern.png';
+      var touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+      var file = null;
+      try { file = new File([blob], name, { type: 'image/png' }); } catch (err) {}
+      if (touch && file && navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file] }).catch(function (err) {
+          if (!err || err.name !== 'AbortError') downloadBlob(blob, name);
+        });
+      } else {
+        downloadBlob(blob, name);
+      }
     }, 'image/png');
   }
   $('undo').addEventListener('click', undo);
