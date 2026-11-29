@@ -932,7 +932,7 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
     var d = st.demo; if (!d) return;
     st.demo = null;
     cancelAnimationFrame(d.raf); clearTimeout(d.timer);
-    st.strokes = []; st.history = []; st.future = [];
+    st.strokes = []; st.future = []; // undo history is kept, so Undo can still bring back a drawing from before Start over
     st.group = d.userGroup;
     demoCaption('');
     var hint = $('hint'); hint.classList.remove('demo'); hint.querySelector('span').innerHTML = d.hintHTML;
@@ -953,7 +953,7 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
     setHint(false);
     showToast('Your drawing is right where you left it.', 3200);
     if (window.KA) KA.track('restore', { num: restored });
-  } else if (!st.strokes.length && !st.history.length) startDemo();
+  } else if (!st.strokes.length) startDemo(); // blank canvas (first visit, or after Start over): show what the app does
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(resize);
 })();
 </script>
