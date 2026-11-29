@@ -209,7 +209,7 @@ table.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: 
     var one = function (event, value) { var r = fv(event, value)[0]; return r || { n: 0, visits: 0 }; };
     var feat = [
       ['Painted', ev.first_stroke], ['Opened Pattern', one('drawer_open', 'pattern')], ['Changed pattern', ev.pattern_change],
-      ['Opened Color', one('drawer_open', 'color')], ['Changed color', ev.color_change], ['Opened Size', one('drawer_open', 'size')],
+      ['Opened Color', one('drawer_open', 'color')], ['Changed color', ev.color_change], ['Added a color', ev.color_add], ['Opened Size', one('drawer_open', 'size')],
       ['Changed size', ev.size_change], ['Showed the tile', one('tile_toggle', 'on')], ['Zoomed', ev.zoom], ['Undo', ev.undo], ['Redo', ev.redo],
       ['Start over', ev.clear], ['Saved a picture', ev.save], ['Opened About', ev.about_link],
     ].map(function (x) { var r = x[1] || { n: 0, visits: 0 }; return { label: x[0], n: r.visits, text: pct(r.visits, appVisits), note: fmt(r.n) + '×' }; });

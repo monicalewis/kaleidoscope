@@ -11,7 +11,8 @@ const EVENTS = {
   glitch: ['context_lost', 'palm_ignored', 'stale_touch'],
   drawer_open: ['pattern', 'color', 'size'],
   pattern_change: GROUPS,
-  color_change: PAINTS,
+  color_change: PAINTS.concat(['custom']),
+  color_add: null, // picked a new color with the + in the Color drawer
   size_change: ['thin', 'medium', 'thick'],
   tile_toggle: ['on', 'off'],
   zoom: ['in', 'out', 'pinch', 'wheel'],

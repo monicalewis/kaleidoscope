@@ -39,7 +39,8 @@ Every app event also records `grp`, the pattern in use at the time.
 | activity | `num` = strokes, `duration_ms` = visible time | Sent every minute while the app is on screen and when it's hidden or closed; sums since the last send |
 | drawer_open | pattern, color, size | Opening a footer drawer |
 | pattern_change | pattern id (p1…p6m) | Picking a different pattern |
-| color_change | paint name | Picking a paint |
+| color_change | paint name, or custom | Picking a paint, or one of the person's own colors |
+| color_add | | Adding a new color with the + in the Color drawer |
 | size_change | thin, medium, thick | Picking a brush size |
 | tile_toggle | on, off | The "show one tile" button |
 | zoom | in, out, pinch, wheel | Zoom buttons each tap; pinch and wheel once per gesture burst |

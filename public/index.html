@@ -97,6 +97,11 @@ a.btn { color: inherit; text-decoration: none; }
 .colors { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; justify-items: center; }
 .sw { width: 50px; height: 50px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 14px; border: 2px solid transparent; background: transparent; }
 .sw[aria-pressed="true"] { background: var(--bg); border-color: var(--sel); }
+.dsub { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 4px; font-size: 13px; line-height: 16px; font-weight: 600; color: var(--muted); }
+.dhint { font-weight: 400; }
+.addc { position: relative; border: 2px dashed var(--border); color: var(--muted); cursor: pointer; }
+.addc:focus-within { outline: 3px solid #3A86FF; outline-offset: 2px; }
+.addc input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
 .sizes { display: flex; gap: 8px; }
 .size { flex: 1; min-width: 0; height: 84px; flex-direction: column; gap: 6px; border-radius: 14px; background: var(--bg); font-size: 14px; font-weight: 500; }
 .size[aria-pressed="true"] { background: var(--surface2); border-color: var(--sel); }
@@ -163,6 +168,8 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
   <div class="drawer" id="colorDrawer" role="dialog" aria-label="Paints" hidden>
     <div class="dtitle">Paints</div>
     <div class="colors" id="colors"></div>
+    <div class="dsub"><span>Your colors</span><span class="dhint" id="myHint">Tap + to pick any color</span></div>
+    <div class="colors" id="myColors"></div>
   </div>
   <div class="drawer" id="brushDrawer" role="dialog" aria-label="Brush size" hidden>
     <div class="dtitle">Brush size</div>
@@ -699,9 +706,11 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
   $('brushBtn').addEventListener('click', function () { setDrawer($('brushDrawer').hidden ? 'brush' : null); });
 
   function dotColor() {
-    if (isDark() && st.color === '#0B0D13') return '#F4F1EA';
-    if (!isDark() && st.color === '#FFFFFF') return '#C9C6BD';
-    return st.color;
+    var h = st.color, r = parseInt(h.slice(1, 3), 16) / 255, g = parseInt(h.slice(3, 5), 16) / 255, b = parseInt(h.slice(5, 7), 16) / 255;
+    var lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    if (isDark() && lum < 0.08) return '#F4F1EA';
+    if (!isDark() && lum > 0.9) return '#C9C6BD';
+    return h;
   }
   function refreshTools() {
     var dc = dotColor(), sz = sizeById(st.size);
@@ -709,24 +718,67 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
     Array.prototype.forEach.call(document.querySelectorAll('#colorBtn .ps'), function (el) { el.setAttribute('stroke', st.color); });
     $('brushTip').setAttribute('fill', dc);
     $('brushTrail').setAttribute('stroke', dc); $('brushTrail').setAttribute('stroke-width', sz.ico);
-    Array.prototype.forEach.call(document.querySelectorAll('.sw'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.hex === st.color)); });
+    Array.prototype.forEach.call(document.querySelectorAll('.sw[data-hex]'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.hex === st.color)); });
     Array.prototype.forEach.call(document.querySelectorAll('.size'), function (b) {
       b.setAttribute('aria-pressed', String(b.dataset.id === st.size));
       b.querySelector('path').setAttribute('stroke', dc);
     });
   }
-  PAINTS.forEach(function (c, idx) {
-    var b = document.createElement('button');
-    b.type = 'button'; b.className = 'sw'; b.dataset.hex = c.hex;
-    b.setAttribute('aria-label', c.name);
-    b.innerHTML = '<svg class="swipe" aria-hidden="true" width="42" height="37" viewBox="0 0 34 30" style="transform: rotate(' + BLOB_TURNS[idx % BLOB_TURNS.length] + 'deg)">' +
+  function swatchHTML(hex, turn) {
+    var c = { hex: hex };
+    return '<svg class="swipe" aria-hidden="true" width="42" height="37" viewBox="0 0 34 30" style="transform: rotate(' + turn + 'deg)">' +
       '<path d="M4.0 12.4 L4.8 11.5 L5.7 10.8 L6.5 10.0 L7.4 9.7 L8.2 9.4 L9.1 9.4 L9.9 9.1 L10.8 9.3 L11.6 9.2 L12.5 9.5 L13.3 9.4 L14.2 8.9 L15.0 9.0 L15.8 9.0 L16.7 9.3 L17.5 9.3 L18.4 9.0 L19.2 9.4 L20.1 9.3 L20.9 9.5 L21.8 9.8 L22.6 9.5 L23.5 9.6 L24.3 9.5 L25.2 9.4 L26.0 8.8 L26.0 15.5 L25.2 15.5 L24.3 16.1 L23.5 16.9 L22.6 17.3 L21.8 18.1 L20.9 18.6 L20.1 19.5 L19.2 20.1 L18.4 20.5 L17.5 20.9 L16.7 21.6 L15.8 22.2 L15.0 22.8 L14.2 22.6 L13.3 23.0 L12.5 23.1 L11.6 23.5 L10.8 23.9 L9.9 23.4 L9.1 23.8 L8.2 23.1 L7.4 23.1 L6.5 22.7 L5.7 22.2 L4.8 21.3 L4.0 20.2 C0.6 20.2 0.6 12.4 4.0 12.4Z" fill="' + c.hex + '"/>' +
       '<path d="M19 9.6C23 8.2 26.4 7.4 30.2 7.1" fill="none" stroke="' + c.hex + '" stroke-width="2.4" stroke-linecap="round"/><path d="M20 12.2C24 11.1 26.8 10.6 29.4 10.4" fill="none" stroke="' + c.hex + '" stroke-width="2.8" stroke-linecap="round"/><path d="M20.4 14.8C24 14 27.6 13.5 31 13.4" fill="none" stroke="' + c.hex + '" stroke-width="2.3" stroke-linecap="round"/><path d="M19.6 17.4C22.6 16.8 24.8 16.5 27 16.4" fill="none" stroke="' + c.hex + '" stroke-width="2.6" stroke-linecap="round"/>' +
       '<path d="M8.5 13.6C14 11.4 20 10.3 27.5 9.6" fill="none" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="1.1" stroke-linecap="round"/><path d="M10 18.4C16 16.6 21.5 15.5 28.6 14.7" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="0.9" stroke-linecap="round"/><path d="M7.2 21.3C13.5 20.4 19 19.4 25.5 18.6" fill="none" stroke="#000000" stroke-opacity="0.12" stroke-width="0.9" stroke-linecap="round"/>' +
       '<circle cx="31.2" cy="22.6" r="1.3" fill="' + c.hex + '"/></svg>';
-    b.addEventListener('click', function () { st.color = c.hex; if (window.KA) KA.track('color_change', { value: c.name.toLowerCase() }); refreshTools(); closeDrawers(); saveSoon(); });
+  }
+  PAINTS.forEach(function (c, idx) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'sw'; b.dataset.hex = c.hex;
+    b.setAttribute('aria-label', c.name);
+    b.innerHTML = swatchHTML(c.hex, BLOB_TURNS[idx % BLOB_TURNS.length]);
+    b.addEventListener('click', function () { pickColor(c.hex, false); });
     $('colors').appendChild(b);
   });
+  // Your colors: picked with the device's own color picker, kept on this device (newest first, up to 5).
+  var MINE_KEY = 'kaleido.colors', MINE_MAX = 5, mine = [];
+  try { mine = (JSON.parse(localStorage.getItem(MINE_KEY) || '[]') || []).filter(function (h) { return /^#[0-9A-F]{6}$/.test(h); }).slice(0, MINE_MAX); } catch (err) { mine = []; }
+  function pickColor(hex, custom) {
+    st.color = hex;
+    if (window.KA) KA.track('color_change', { value: custom ? 'custom' : (PAINTS.filter(function (c) { return c.hex === hex; })[0] || { name: 'custom' }).name.toLowerCase() });
+    refreshTools(); closeDrawers(); saveSoon();
+  }
+  function addColor(hex) {
+    hex = String(hex || '').toUpperCase();
+    if (!/^#[0-9A-F]{6}$/.test(hex)) return;
+    if (PAINTS.some(function (c) { return c.hex === hex; })) { pickColor(hex, false); return; }
+    mine = [hex].concat(mine.filter(function (h) { return h !== hex; })).slice(0, MINE_MAX);
+    try { localStorage.setItem(MINE_KEY, JSON.stringify(mine)); } catch (err) {}
+    if (window.KA) KA.track('color_add');
+    renderMine(); pickColor(hex, true);
+  }
+  function renderMine() {
+    var box = $('myColors'); box.innerHTML = '';
+    mine.forEach(function (hex, idx) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'sw'; b.dataset.hex = hex;
+      b.setAttribute('aria-label', 'Your color ' + (idx + 1));
+      b.innerHTML = swatchHTML(hex, BLOB_TURNS[(idx + 5) % BLOB_TURNS.length]);
+      b.addEventListener('click', function () { pickColor(hex, true); });
+      box.appendChild(b);
+    });
+    var add = document.createElement('div');
+    add.className = 'sw addc'; add.title = 'Add a color';
+    add.innerHTML = '<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>' +
+      '<input type="color" aria-label="Add a color">';
+    var input = add.querySelector('input');
+    // Start the picker from the color in use, so it's easy to make a lighter or darker version.
+    input.addEventListener('pointerdown', function () { input.value = (st.color || '#FF4D6D').toLowerCase(); });
+    input.addEventListener('change', function () { addColor(input.value); });
+    box.appendChild(add);
+    $('myHint').textContent = mine.length ? 'Newest first, up to ' + MINE_MAX : 'Tap + to pick any color';
+    refreshTools();
+  }
   SIZES.forEach(function (s) {
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'btn size'; b.dataset.id = s.id;
@@ -819,7 +871,7 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
     st.strokes = pick(d.cur);
     st.history = (Array.isArray(d.hist) ? d.hist : []).map(function (h) { return Array.isArray(h) ? { type: 'clear', strokes: pick(h) } : { type: 'stroke' }; });
     if (typeof d.group === 'string' && groupById(d.group).id === d.group) st.group = d.group;
-    if (PAINTS.some(function (c) { return c.hex === d.color; })) st.color = d.color;
+    if (typeof d.color === 'string' && /^#[0-9A-F]{6}$/i.test(d.color)) st.color = d.color.toUpperCase();
     if (SIZES.some(function (z) { return z.id === d.size; })) st.size = d.size;
     if (d.zoom > 0.1 && d.zoom < 20) st.zoom = d.zoom;
     return st.strokes.length;
@@ -948,6 +1000,7 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
   var restored = restore();
   watchCanvas(cvs);
   if (window.KA) KA.setContext(function () { return { grp: st.group }; });
+  renderMine();
   refreshPattern(); refreshTools(); drawThumbs(); updateUndo(); resize();
   if (restored) {
     setHint(false);
