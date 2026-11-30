@@ -1079,13 +1079,24 @@ noscript { position: fixed; inset: 0; display: flex; align-items: center; justif
   $('rpAgain').addEventListener('click', function () { abortReplay(); startReplay(); });
   $('rpSave').addEventListener('click', saveReplay);
   $('rpClose').addEventListener('click', closeReplay);
-  // Touching anything else ends the replay and gives the picture back (drawing carries on as normal).
+  // Touching anything else ends the replay and gives the picture back. A tap on the canvas only
+  // does that (it doesn't paint), so stopping a replay or closing its bar never leaves a stray mark;
+  // the next touch paints as normal. Other buttons work as usual after closing it.
+  var swallowed = {};
   document.addEventListener('pointerdown', function (e) {
     if (!st.replay) return;
     var t = e.target;
     if (t && t.closest && (t.closest('#replayBar') || t.closest('#replayBtn'))) return;
     closeReplay();
+    if (t === cvs) { swallowed[e.pointerId] = true; e.stopPropagation(); e.preventDefault(); }
   }, true);
+  ['pointermove', 'pointerup', 'pointercancel'].forEach(function (type) {
+    document.addEventListener(type, function (e) {
+      if (!swallowed[e.pointerId]) return;
+      e.stopPropagation();
+      if (type !== 'pointermove') delete swallowed[e.pointerId];
+    }, true);
+  });
 
   /* ---------- Landing animation: the app paints a few strokes by itself ---------- */
   // Shown on a blank canvas so people see what happens before they try. Any touch, click,
