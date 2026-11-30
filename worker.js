@@ -7,6 +7,8 @@ const PAINTS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'p
 const EVENTS = {
   page_view: null, first_stroke: null, activity: null, undo: null, redo: null, clear: null, save_cancel: null, how_view: null,
   restore: null, // num = strokes brought back by autosave
+  replay: ['watched', 'stopped'], // num = strokes, duration_ms = time watched
+  replay_save: ['share', 'download'],
   demo_end: ['canvas', 'tool', 'key'], // landing animation stopped; duration_ms = how long it played
   glitch: ['context_lost', 'palm_ignored', 'stale_touch'],
   drawer_open: ['pattern', 'color', 'size'],

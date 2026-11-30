@@ -47,6 +47,8 @@ Every app event also records `grp`, the pattern in use at the time.
 | undo, redo, clear | | Undo, Redo and Start over |
 | save | share, download | Share sheet opened (phones, tablets) or PNG downloaded |
 | save_cancel | | Share sheet closed without saving |
+| replay | watched, stopped; `num` = strokes, `duration_ms` = time watched | Instant replay played to the end, or was stopped early |
+| replay_save | share, download | The replay video was shared (phones, tablets) or downloaded |
 | about_link | logo, help, drawer | Ways from the app to About |
 | restore | `num` = strokes | Autosave brought back a drawing when the app reopened |
 | glitch | context_lost, palm_ignored, stale_touch | The phone dropped canvas memory (the app redraws); a resting palm was ignored; a finger whose lift was never reported was cleared |

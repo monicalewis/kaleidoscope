@@ -16,6 +16,7 @@ Built for kids (roughly 6 to 10), and inspired by the PolyPaint exhibit at the N
 - Hand-painted strokes: each one tapers in and gently swells and thins as it goes; a stylus (Apple Pencil and similar) adds real pressure
 - Zoom with a pinch, a scroll or the +/− buttons, for detailed work on a single tile
 - "Show one tile" button: highlights the single tile that everything else is copied from
+- Instant replay: the play button by the zoom controls redraws the picture stroke by stroke (4 to 12 seconds) and records it as a video (MP4 where supported, otherwise WebM) to share or download, ending on a "Made with Kaleidoscoping" card
 - Undo and Redo (also Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Ctrl+Y), Start over, and Save picture: on phones and tablets the share sheet opens, so "Save Image" puts it in Photos; on computers it downloads a PNG
 - Autosave on the device: the drawing, undo history, pattern, paint, size and zoom come back after leaving the page (no account)
 - Light by default, with dark mode following the device setting

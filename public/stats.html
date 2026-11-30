@@ -211,7 +211,7 @@ table.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: 
       ['Painted', ev.first_stroke], ['Opened Pattern', one('drawer_open', 'pattern')], ['Changed pattern', ev.pattern_change],
       ['Opened Color', one('drawer_open', 'color')], ['Changed color', ev.color_change], ['Added a color', ev.color_add], ['Opened Size', one('drawer_open', 'size')],
       ['Changed size', ev.size_change], ['Showed the tile', one('tile_toggle', 'on')], ['Zoomed', ev.zoom], ['Undo', ev.undo], ['Redo', ev.redo],
-      ['Start over', ev.clear], ['Saved a picture', ev.save], ['Opened About', ev.about_link],
+      ['Start over', ev.clear], ['Saved a picture', ev.save], ['Watched a replay', one('replay', 'watched')], ['Saved a replay video', ev.replay_save], ['Opened About', ev.about_link],
     ].map(function (x) { var r = x[1] || { n: 0, visits: 0 }; return { label: x[0], n: r.visits, text: pct(r.visits, appVisits), note: fmt(r.n) + '×' }; });
     bars('features', feat, appVisits);
     $('features').insertAdjacentHTML('afterend', '<div class="sub">' + (appVisits ? (t.actions / appVisits).toFixed(1) : '0') + ' taps on tools per app visit, on average (not counting strokes)</div>');
